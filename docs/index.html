@@ -2,264 +2,175 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; connect-src 'none'; form-action 'none'; upgrade-insecure-requests">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <title>claude-code-termux: drag the binary across</title>
-<meta name="description" content="Claude Code's official linux-arm64 binary cannot start on Bionic Android. Drag it across the divide yourself: without glibc-runner it falls, with grun it runs in Termux. No Ubuntu, no proot, no emulator, no root.">
+<meta name="description" content="Claude Code's official linux-arm64 binary cannot start on Bionic Android. Drag it across the libc divide yourself: without glibc-runner it falls, with grun it runs in Termux. No Ubuntu, no proot, no emulator, no root.">
 <style>
-/* Built under original-by-construction. Concept mined from the mechanism:
-   this project is one crossing, a glibc binary getting onto Bionic Android,
-   so the page is the crossing itself and the visitor performs it. Drag the
-   binary over the river; without the grun bridge it falls with the real
-   failure, with the bridge it lands and runs. Skeleton: a playable scene,
-   then tickets. Not an editorial template.
-   Dial: ENERGY 3 / RHYTHM 2 / MOTION 2. */
-*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
-
-:root {
-  --river: #0c3538;
-  --river-deep: #082527;
-  --sand: #eadfc4;
-  --sand-2: #dfcfa8;
-  --ink: #12211f;
-  --ink-soft: #44554f;
-  --amber: #f0a832;
-  --amber-ink: #2a1a02;
-  --paper: #f3ecd9;
-  --line: #cbbd97;
-  --sans: ui-sans-serif, system-ui, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-  --mono: ui-monospace, "SF Mono", "Cascadia Mono", Menlo, Consolas, monospace;
+/* Rebuilt from zero, mobile first.
+   Stack: HTML/CSS/JS for structure, Three.js for the scene, GLSL shaders
+   (a second language, running on the GPU) for the river surface and sky,
+   Web Audio synthesis for splash/thud/land sounds with no audio files,
+   and the Vibration API for haptic feedback on phones.
+   Concept, from the mechanism: the page is the crossing. Drag the binary
+   crate over the libc river; without the grun bridge it falls with the
+   real exec failure, with the bridge it lands and runs. */
+:root{
+  --paper:#f3ecd9; --sand:#eadfc4; --ink:#12211f; --ink-soft:#44554f;
+  --amber:#f0a832; --amber-ink:#2a1a02; --amber-deep:#8a5405; --line:#cbbd97;
+  --sans:ui-sans-serif,system-ui,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+  --mono:ui-monospace,"SF Mono","Cascadia Mono",Menlo,Consolas,monospace;
+  --pad:20px; --radius:14px;
 }
+*{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}*,*::before,*::after{transition:none!important;animation:none!important}}
+body{background:var(--paper);color:var(--ink);font-family:var(--sans);font-size:16px;line-height:1.6;hyphens:none;overflow-x:hidden}
+a,button{cursor:pointer}
+a:focus-visible,button:focus-visible{outline:3px solid var(--amber);outline-offset:3px}
+::selection{background:var(--amber);color:var(--amber-ink)}
+.wrap{max-width:960px;margin:0 auto;padding:0 var(--pad)}
 
-html { scroll-behavior: smooth; }
-@media (prefers-reduced-motion: reduce) {
-  html { scroll-behavior: auto; }
-  *, *::before, *::after { transition: none !important; animation: none !important; }
+/* header */
+header{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:14px 0 6px}
+.brand{font-family:var(--mono);font-weight:700;font-size:15px;color:var(--ink);text-decoration:none;padding:8px 0}
+.brand span{color:var(--amber-deep)}
+nav{display:flex;flex-wrap:wrap}
+nav a{color:var(--ink-soft);text-decoration:none;font-size:14px;padding:10px 9px;min-height:44px;display:inline-flex;align-items:center}
+nav a:hover{color:var(--ink);text-decoration:underline;text-underline-offset:4px}
+nav a.gh{color:var(--amber-deep);font-weight:700}
+
+/* hero copy */
+h1{font-size:clamp(34px,8vw,60px);line-height:1.02;letter-spacing:-.03em;font-weight:850;max-width:14em;margin-top:18px}
+h1 .amber{color:var(--amber-deep)}
+.lede{color:var(--ink-soft);font-size:16.5px;max-width:36em;margin-top:14px}
+.lede strong{color:var(--ink)}
+
+/* scene */
+.scene{position:relative;margin-top:26px;height:min(62svh,480px);min-height:380px;border:3px solid var(--ink);border-radius:var(--radius);overflow:hidden;background:#0c3538}
+#stage{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}
+#stage:active{cursor:grabbing}
+.bank-label{position:absolute;top:14px;z-index:6;font-family:var(--mono);font-size:11.5px;color:var(--ink-soft);background:var(--sand);border:2px solid var(--ink);border-radius:10px;padding:7px 11px;pointer-events:none}
+.bank-label b{display:block;font-size:15px;color:var(--ink)}
+.bank-label.left{left:14px}
+.bank-label.right{right:14px;text-align:right}
+.river-label{position:absolute;top:16px;left:50%;transform:translateX(-50%);z-index:6;font-family:var(--mono);font-size:12px;color:#bfe0da;pointer-events:none;white-space:nowrap}
+.drag-hint{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);z-index:6;font-family:var(--mono);font-size:12.5px;font-weight:700;background:var(--ink);color:var(--amber);border-radius:999px;padding:7px 14px;pointer-events:none;white-space:nowrap}
+.stage-fallback{position:absolute;left:14px;right:14px;bottom:54px;z-index:7;background:var(--paper);border:3px solid var(--ink);border-radius:10px;padding:14px 16px;font-size:14.5px}
+
+/* controls */
+.controls{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px}
+.btn{font-family:var(--mono);font-size:13.5px;font-weight:700;padding:13px 12px;min-height:52px;border:3px solid var(--ink);border-radius:12px;background:var(--paper);color:var(--ink)}
+.btn:hover{background:var(--sand)}
+.btn.primary{background:var(--amber);color:var(--amber-ink)}
+.btn.primary:hover{background:#f7ba4e}
+.btn[disabled]{opacity:.45;cursor:not-allowed}
+#btn-reset{grid-column:1/-1;min-height:46px}
+.log{grid-column:1/-1;font-family:var(--mono);font-size:13.5px;background:var(--ink);color:#d8f3e8;border-radius:12px;padding:14px 16px;text-align:left}
+.log .err{color:#ff9d7a;font-weight:700}
+.log .ok{color:var(--amber);font-weight:700}
+
+/* sections */
+section{padding:56px 0 4px}
+h2.title{font-size:clamp(29px,6vw,44px);letter-spacing:-.025em;line-height:1.05;font-weight:850}
+.section-lede{color:var(--ink-soft);max-width:40em;margin-top:12px;font-size:16.5px}
+
+/* tickets */
+.tickets{margin-top:32px;display:grid;gap:16px}
+.ticket{border:3px solid var(--ink);border-radius:var(--radius);background:var(--sand);overflow:hidden}
+.ticket .stub{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:16px 18px;border-bottom:3px dashed var(--ink)}
+.ticket .route-name{font-family:var(--mono);font-size:20px;font-weight:700}
+.ticket .for{font-size:13.5px;color:var(--ink-soft)}
+.ticket .no{font-family:var(--mono);font-size:12px;color:var(--ink-soft)}
+.ticket .body{padding:18px}
+.cmdbar{display:flex;align-items:stretch;background:var(--ink);color:#f3ecd9;border-radius:10px;overflow:hidden}
+.cmdbar code{flex:1;min-width:0;font-family:var(--mono);font-size:13px;line-height:1.6;padding:15px 16px;overflow-x:auto;white-space:pre}
+.cmdbar code .prompt{color:var(--amber);user-select:none}
+.copy-btn{flex-shrink:0;font-family:var(--mono);font-size:13px;font-weight:700;background:var(--amber);color:var(--amber-ink);border:none;padding:0 18px;min-height:44px}
+.copy-btn:hover{background:#f7ba4e}
+.ticket .note{margin-top:13px;color:var(--ink-soft);font-size:15px}
+.ticket .note strong{color:var(--ink)}
+.ticket .note code{font-family:var(--mono);font-size:.92em;color:var(--ink)}
+
+/* settings */
+.settings{margin-top:38px}
+.settings h3{font-size:23px;letter-spacing:-.02em;margin-bottom:8px}
+.settings p{color:var(--ink-soft);font-size:15.5px}
+.settings p code{font-family:var(--mono);font-size:.92em;color:var(--ink)}
+.settings .panel{margin-top:16px;border:3px solid var(--ink);border-radius:var(--radius);background:var(--sand);overflow:hidden}
+.settings pre{font-family:var(--mono);font-size:13px;line-height:1.7;padding:18px;overflow-x:auto}
+.settings .copy-row{border-top:1px solid var(--line);display:flex;justify-content:flex-end}
+.settings .copy-btn{min-height:48px}
+
+/* signs */
+.signs{margin-top:32px;display:grid;gap:14px}
+.sign-post{border:3px solid var(--ink);border-radius:var(--radius);background:var(--paper);padding:20px;display:flex;flex-direction:column}
+.sign-post .depth{font-family:var(--mono);font-size:12.5px;color:var(--amber-deep);font-weight:700}
+.sign-post h3{font-size:18px;margin:8px 0 6px}
+.sign-post p{color:var(--ink-soft);font-size:15px}
+.sign-post p code{font-family:var(--mono);font-size:.92em;color:var(--ink)}
+.sign-post .fix{margin-top:auto;padding-top:14px;border-top:2px dashed var(--line);font-size:15px}
+.sign-post .fix b{font-family:var(--mono);font-size:13px;color:var(--ink)}
+
+/* timetable */
+.table-scroll{margin-top:32px;overflow-x:auto;border:3px solid var(--ink);border-radius:var(--radius);background:var(--sand)}
+table{width:100%;border-collapse:collapse;min-width:620px}
+th,td{text-align:left;padding:14px 18px;font-size:15px;border-bottom:1px solid var(--line)}
+thead th{font-family:var(--mono);font-size:13px;color:var(--ink-soft);border-bottom:3px solid var(--ink)}
+thead th.hl{color:var(--amber-deep)}
+td{color:var(--ink-soft)}
+td.hl{color:var(--ink);font-weight:700;background:rgba(240,168,50,.16)}
+tbody tr:last-child td{border-bottom:none}
+
+/* closing + footer */
+.closing{border-top:3px solid var(--ink);margin-top:56px;padding-top:48px}
+.closing .cmdbar{margin-top:26px}
+.closing .links{margin-top:22px;display:flex;gap:26px;flex-wrap:wrap}
+.closing .links a{color:var(--amber-deep);font-weight:700;text-decoration:none;padding:10px 0;min-height:44px;display:inline-flex;align-items:center}
+.closing .links a:hover{text-decoration:underline;text-underline-offset:4px}
+footer{border-top:3px solid var(--ink);margin-top:48px;padding:24px 0 40px}
+.footer-in{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;font-family:var(--mono);font-size:13px;color:var(--ink-soft)}
+footer a{color:var(--ink-soft);text-decoration:none;padding:8px 0;display:inline-block}
+footer a:hover{color:var(--ink);text-decoration:underline;text-underline-offset:4px}
+.footer-links{display:flex;gap:22px;flex-wrap:wrap}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+
+/* pc */
+@media (min-width:760px){
+  :root{--pad:24px}
+  .lede{font-size:17.5px}
+  .controls{grid-template-columns:auto auto auto;justify-content:start}
+  #btn-reset{grid-column:auto;min-height:52px}
+  .ticket{display:grid;grid-template-columns:180px minmax(0,1fr)}
+  .ticket .stub{flex-direction:column;align-items:flex-start;justify-content:space-between;border-bottom:none;border-right:3px dashed var(--ink);padding:20px}
+  .signs{grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+  section{padding-top:64px}
 }
-body { hyphens: none; background: var(--paper); color: var(--ink); font-family: var(--sans); font-size: 16.5px; line-height: 1.6; overflow-x: hidden; }
-a, button { cursor: pointer; }
-a:focus-visible, button:focus-visible { outline: 3px solid var(--amber); outline-offset: 3px; }
-::selection { background: var(--amber); color: var(--amber-ink); }
-.wrap { max-width: 960px; margin: 0 auto; padding: 0 20px; }
-
-/* slim top strip, not a navbar template */
-.topstrip { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; padding: 14px 0 10px; }
-.brand { font-family: var(--mono); font-weight: 700; font-size: 15px; color: var(--ink); text-decoration: none; }
-.brand span { color: #8a5405; }
-.topstrip nav { display: flex; flex-wrap: wrap; }
-.topstrip nav a { color: var(--ink-soft); text-decoration: none; font-size: 14.5px; padding: 10px 12px; min-height: 44px; display: inline-flex; align-items: center; }
-.topstrip nav a:hover { color: var(--ink); text-decoration: underline; text-underline-offset: 4px; }
-.topstrip nav a.gh { color: #8a5405; font-weight: 700; }
-
-h1 { font-size: clamp(34px, 5.6vw, 60px); line-height: 1.0; letter-spacing: -.03em; font-weight: 850; max-width: 14em; }
-h1 .amber { color: #8a5405; }
-.lede { color: var(--ink-soft); font-size: 17px; max-width: 36em; margin-top: 14px; }
-.lede strong { color: var(--ink); }
-
-/* ===== the crossing scene ===== */
-#stage { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; }
-#stage:active { cursor: grabbing; }
-.bank-label { position: absolute; top: 16px; z-index: 6; font-family: var(--mono); font-size: 12px; color: var(--ink-soft); pointer-events: none; background: var(--sand); border: 2px solid var(--ink); padding: 8px 12px; }
-.bank-label b { display: block; font-size: 17px; color: var(--ink); }
-.bank-label.left { left: 18px; }
-.bank-label.right { right: 18px; text-align: right; }
-.drag-hint { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); z-index: 6; font-family: var(--mono); font-size: 12.5px; font-weight: 700; background: var(--ink); color: var(--amber); padding: 6px 12px; pointer-events: none; white-space: nowrap; }
-.stage-fallback { position: absolute; inset: auto 18px 52px 18px; z-index: 7; background: var(--paper); border: 3px solid var(--ink); padding: 14px 16px; font-size: 14.5px; }
-.scene {
-  margin-top: 32px; position: relative; height: 440px;
-  border: 3px solid var(--ink); overflow: hidden;
-  background: var(--river);
-  user-select: none; -webkit-user-select: none;
-}
-.bank { position: absolute; top: 0; bottom: 0; width: 27%; background: var(--sand); z-index: 2; }
-.bank.left { left: 0; border-right: 3px solid var(--ink); }
-.bank.right { right: 0; border-left: 3px solid var(--ink); }
-.bank .sign {
-  position: absolute; top: 22px; left: 18px; right: 18px;
-  font-family: var(--mono); font-size: 12.5px; line-height: 1.5; color: var(--ink-soft);
-}
-.bank.right .sign { text-align: right; }
-.bank .sign b { display: block; font-size: 19px; color: var(--ink); letter-spacing: -.01em; }
-.bank .ground { position: absolute; left: 0; right: 0; bottom: 0; height: 100px; background: var(--sand-2); border-top: 3px solid var(--ink); }
-
-.river-label { position: absolute; left: 50%; top: 18px; transform: translateX(-50%); font-family: var(--mono); font-size: 12.5px; color: #bfe0da; text-align: center; z-index: 6; pointer-events: none; }
-.current { display: none; }
-@keyframes drift { from { transform: translateX(-14px); opacity: 0; } 25% { opacity: 1; } to { transform: translateX(14px); opacity: 0; } }
-
-/* the bridge plank */
-.plank {
-  position: absolute; left: 27%; right: 27%; bottom: 84px; height: 16px; z-index: 3;
-  background: repeating-linear-gradient(90deg, #8a5a2b 0 34px, #754a21 34px 38px);
-  border-top: 3px solid var(--ink); border-bottom: 3px solid var(--ink);
-  transform-origin: left center; transform: scaleX(0);
-  transition: transform .7s cubic-bezier(.6,0,.2,1);
-}
-.scene.bridged .plank { transform: scaleX(1); }
-.plank-label {
-  position: absolute; left: 50%; bottom: 112px; transform: translateX(-50%) translateY(8px);
-  font-family: var(--mono); font-size: 13px; font-weight: 700; z-index: 3;
-  background: var(--amber); color: var(--amber-ink); padding: 5px 12px;
-  opacity: 0; transition: opacity .4s .35s, transform .4s .35s; white-space: nowrap;
-}
-.scene.bridged .plank-label { opacity: 1; transform: translateX(-50%) translateY(0); }
-
-/* the binary you drag */
-.binary {
-  position: absolute; z-index: 5; bottom: 100px; left: 4%;
-  width: 204px; padding: 14px 16px;
-  background: var(--ink); color: var(--paper);
-  border: 3px solid var(--ink); box-shadow: 6px 6px 0 rgba(18,33,31,.35);
-  font-family: var(--mono); touch-action: none; cursor: grab;
-}
-.binary:active { cursor: grabbing; }
-.binary .name { font-size: 19px; font-weight: 700; }
-.binary .meta { font-size: 11.5px; color: #c9d6cf; margin-top: 3px; line-height: 1.45; }
-.binary .grab { font-size: 11px; color: var(--amber); margin-top: 9px; font-weight: 700; }
-.binary.falling { transition: transform .55s cubic-bezier(.5,0,.9,.6), opacity .55s; }
-.binary.walking { transition: left 1.15s cubic-bezier(.45,0,.3,1); }
-.binary.landed { box-shadow: 6px 6px 0 var(--amber); }
-
-.splash {
-  position: absolute; z-index: 4; width: 90px; height: 26px; border: 3px solid #bfe0da;
-  border-radius: 50%; opacity: 0; pointer-events: none;
-}
-.splash.go { animation: splash .7s ease-out; }
-@keyframes splash { 0% { transform: scale(.3); opacity: .95; } 100% { transform: scale(1.5); opacity: 0; } }
-
-.prompt-sign { display: none; }
-.scene.landed .prompt-sign { color: #d8f3e8; }
-.prompt-sign .ok { color: var(--amber); font-weight: 700; opacity: 0; transition: opacity .4s; }
-.scene.landed .prompt-sign .ok { opacity: 1; }
-
-/* controls + log under the scene */
-.controls { display: grid; grid-template-columns: repeat(3, auto); gap: 12px; margin-top: 16px; justify-content: start; }
-.btn {
-  font-family: var(--mono); font-size: 14px; font-weight: 700;
-  padding: 13px 20px; min-height: 50px; border: 3px solid var(--ink);
-  background: var(--paper); color: var(--ink);
-}
-.btn:hover { background: var(--sand); }
-.btn.primary { background: var(--amber); color: var(--amber-ink); }
-.btn.primary:hover { background: #f7ba4e; }
-.btn[disabled] { opacity: .45; cursor: not-allowed; }
-.log {
-  grid-column: 1 / -1; font-family: var(--mono); font-size: 13.5px;
-  background: var(--ink); color: #d8f3e8; padding: 13px 16px; display: flex; align-items: center; text-align: left;
-}
-.log .err { color: #ff9d7a; font-weight: 700; }
-.log .ok { color: var(--amber); font-weight: 700; }
-
-/* install tickets */
-section { padding: 60px 0 8px; }
-h2.title { font-size: clamp(30px, 4.6vw, 46px); letter-spacing: -.025em; line-height: 1.05; font-weight: 850; }
-.section-lede { color: var(--ink-soft); max-width: 40em; margin-top: 12px; font-size: 17px; }
-
-.tickets { margin-top: 34px; display: grid; gap: 18px; }
-.ticket { border: 3px solid var(--ink); background: var(--sand); display: grid; grid-template-columns: 176px minmax(0,1fr); }
-.ticket .stub {
-  border-right: 3px dashed var(--ink); padding: 22px;
-  display: flex; flex-direction: column; justify-content: space-between; gap: 14px;
-}
-.ticket .stub .route-name { font-family: var(--mono); font-size: 21px; font-weight: 700; }
-.ticket .stub .for { font-size: 14px; color: var(--ink-soft); }
-.ticket .stub .no { font-family: var(--mono); font-size: 12px; color: var(--ink-soft); }
-.ticket .body { padding: 22px; min-width: 0; }
-.cmdbar { display: flex; align-items: stretch; background: var(--ink); color: #f3ecd9; }
-.cmdbar code { flex: 1; min-width: 0; font-family: var(--mono); font-size: 13.5px; line-height: 1.6; padding: 16px 18px; overflow-x: auto; white-space: pre; }
-.cmdbar code .prompt { color: var(--amber); user-select: none; }
-.copy-btn { flex-shrink: 0; font-family: var(--mono); font-size: 13px; font-weight: 700; background: var(--amber); color: var(--amber-ink); border: none; padding: 0 20px; min-height: 44px; }
-.copy-btn:hover { background: #f7ba4e; }
-.ticket .note { margin-top: 14px; color: var(--ink-soft); font-size: 15px; }
-.ticket .note strong { color: var(--ink); }
-.ticket .note code { font-family: var(--mono); font-size: .92em; color: var(--ink); }
-
-/* river signs: the three blockers */
-.signs { margin-top: 34px; display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 18px; align-items: stretch; }
-.sign-post { border: 3px solid var(--ink); background: var(--paper); padding: 22px; position: relative; display: flex; flex-direction: column; }
-
-.sign-post .depth { font-family: var(--mono); font-size: 12.5px; color: #8a5405; font-weight: 700; }
-.sign-post h3 { font-size: 18px; margin: 8px 0 6px; }
-.sign-post p { color: var(--ink-soft); font-size: 15px; }
-.sign-post p code { font-family: var(--mono); font-size: .92em; color: var(--ink); }
-.sign-post .fix { margin-top: auto; padding-top: 12px; border-top: 2px dashed var(--line); font-size: 15px; }
-.sign-post .fix b { font-family: var(--mono); font-size: 13px; }
-
-/* compare, kept as a ferry timetable */
-.table-scroll { margin-top: 34px; overflow-x: auto; border: 3px solid var(--ink); background: var(--sand); }
-table { width: 100%; border-collapse: collapse; min-width: 640px; }
-th, td { text-align: left; padding: 15px 20px; font-size: 15.5px; border-bottom: 1px solid var(--line); }
-thead th { font-family: var(--mono); font-size: 13px; color: var(--ink-soft); border-bottom: 3px solid var(--ink); }
-thead th.hl { color: #8a5405; }
-td { color: var(--ink-soft); }
-td.hl { color: var(--ink); font-weight: 700; background: rgba(240,168,50,.16); }
-tbody tr:last-child td { border-bottom: none; }
-
-.settings { margin-top: 40px; }
-.settings h3 { font-size: 24px; letter-spacing: -.02em; margin-bottom: 8px; }
-.settings p { color: var(--ink-soft); font-size: 15.5px; }
-.settings p code { font-family: var(--mono); font-size: .92em; color: var(--ink); }
-.settings .panel { margin-top: 16px; border: 3px solid var(--ink); background: var(--sand); }
-.settings pre { font-family: var(--mono); font-size: 13.5px; line-height: 1.7; padding: 20px; overflow-x: auto; }
-.settings .copy-row { border-top: 1px solid var(--line); display: flex; justify-content: flex-end; }
-.settings .copy-btn { min-height: 48px; }
-
-.closing { border-top: 3px solid var(--ink); }
-.closing .links { margin-top: 26px; display: flex; gap: 30px; flex-wrap: wrap; }
-.closing .links a { color: #8a5405; font-weight: 700; text-decoration: none; padding: 10px 0; min-height: 44px; display: inline-flex; align-items: center; }
-.closing .links a:hover { text-decoration: underline; text-underline-offset: 4px; }
-
-footer { border-top: 3px solid var(--ink); padding: 28px 0 44px; }
-.footer-in { display: flex; justify-content: space-between; align-items: center; gap: 14px; flex-wrap: wrap; font-family: var(--mono); font-size: 13px; color: var(--ink-soft); }
-footer a { color: var(--ink-soft); text-decoration: none; padding: 8px 0; display: inline-block; }
-footer a:hover { color: var(--ink); text-decoration: underline; text-underline-offset: 4px; }
-.footer-links { display: flex; gap: 24px; flex-wrap: wrap; }
-.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-
-@media (max-width: 820px) {
-  .wrap { padding: 0 16px; }
-  .topstrip nav a { padding: 10px 8px; font-size: 13.5px; }
-  h1 { font-size: 34px; }
-  .lede { font-size: 16px; }
-  .scene { height: 400px; margin-top: 24px; }
-  .bank { width: 24%; }
-  .plank { left: 24%; right: 24%; }
-  .river-label { width: 46%; font-size: 11px; top: 20px; }
-  .bank .sign { left: 10px; right: 10px; top: 16px; font-size: 10.5px; }
-  .bank .sign b { font-size: 14px; }
-  .binary { width: 108px; padding: 10px 11px; left: 2%; }
-  .binary .name { font-size: 15px; }
-  .binary .meta { font-size: 10.5px; }
-  .prompt-sign { display: none; }
-  .controls { grid-template-columns: 1fr 1fr; }
-  .controls .btn { padding: 12px 10px; font-size: 13px; }
-  #btn-reset { grid-column: 1 / -1; }
-  .ticket { grid-template-columns: 1fr; }
-  .ticket .stub { border-right: none; border-bottom: 3px dashed var(--ink); flex-direction: row; align-items: center; padding: 16px 18px; }
-  .ticket .body { padding: 18px; }
-  .signs { grid-template-columns: 1fr; gap: 14px; }
-  section { padding: 44px 0 4px; }
-  h2.title { font-size: 30px; }
+@media (max-width:480px){
+  .bank-label{font-size:10.5px;padding:6px 9px}
+  .bank-label b{font-size:13px}
+  .river-label{display:none}
 }
 </style>
 </head>
 <body>
-
 <div class="wrap">
-  <div class="topstrip">
+
+  <header>
     <a class="brand" href="#top">claude-code<span>-</span>termux</a>
     <nav aria-label="Page">
-      <a href="#crossing">The crossing</a>
+      <a href="#crossing">Crossing</a>
       <a href="#install">Tickets</a>
-      <a href="#signs">River signs</a>
+      <a href="#signs">Signs</a>
       <a href="#compare">Timetable</a>
       <a class="gh" href="https://github.com/DamnSit/claude-code-termux" target="_blank" rel="noopener noreferrer">GitHub</a>
     </nav>
-  </div>
+  </header>
 
   <main id="top">
     <h1>The binary is on the wrong bank. <span class="amber">Get it across.</span></h1>
-    <p class="lede">Claude Code's official <strong>linux-arm64 binary</strong> is built for glibc Linux. Your phone runs Bionic Android, so it cannot start there. This project is the bridge: <strong>glibc-runner</strong> carries the unmodified binary into Termux. Try the crossing yourself.</p>
+    <p class="lede">Claude Code's official <strong>linux-arm64 binary</strong> is built for glibc Linux. Your phone runs Bionic Android, so it cannot start there. This project is the bridge: <strong>glibc-runner</strong> carries the unmodified binary into Termux. Drag the crate and see.</p>
 
     <div class="scene" id="crossing">
       <canvas id="stage" aria-label="3D scene: drag the claude binary crate across the libc river to the Termux bank. Without the grun bridge it falls; with the bridge it lands and runs."></canvas>
@@ -280,7 +191,6 @@ footer a:hover { color: var(--ink); text-decoration: underline; text-underline-o
     <section id="install">
       <h2 class="title">Three tickets across</h2>
       <p class="section-lede">Same bridge, three ways to board. Shell is the shortest path, npm keeps updates managed, Rust gives you a compiled launcher.</p>
-
       <div class="tickets">
         <article class="ticket">
           <div class="stub">
@@ -295,7 +205,6 @@ footer a:hover { color: var(--ink); text-decoration: underline; text-underline-o
             <p class="note">Verifies checksums, installs Termux dependencies, downloads the native ARM64 binary, and creates the <code>claude</code> launcher. No root asked.</p>
           </div>
         </article>
-
         <article class="ticket">
           <div class="stub">
             <div><p class="route-name">npm</p><p class="for">for npm-managed updates</p></div>
@@ -310,7 +219,6 @@ footer a:hover { color: var(--ink); text-decoration: underline; text-underline-o
             <p class="note">The wrapper detects Android, installs the linux-arm64 package with the right flags, updates it, and launches it through <code>grun</code>.</p>
           </div>
         </article>
-
         <article class="ticket">
           <div class="stub">
             <div><p class="route-name">rust</p><p class="for">for a compiled launcher</p></div>
@@ -395,7 +303,7 @@ footer a:hover { color: var(--ink); text-decoration: underline; text-underline-o
 
     <section class="closing">
       <h2 class="title">You crossed it here.<br>Now cross it in Termux.</h2>
-      <div class="cmdbar" style="margin-top:30px">
+      <div class="cmdbar">
         <code><span class="prompt">$ </span>curl -fsSL https://raw.githubusercontent.com/DamnSit/claude-code-termux/main/install-secure.sh | bash</code>
         <button class="copy-btn" type="button" data-copy="curl -fsSL https://raw.githubusercontent.com/DamnSit/claude-code-termux/main/install-secure.sh | bash">Copy</button>
       </div>
@@ -423,9 +331,9 @@ footer a:hover { color: var(--ink); text-decoration: underline; text-underline-o
 <p class="sr-only" role="status" id="copy-status"></p>
 
 <script type="module">
-/* The crossing, in 3D. Drag the binary crate over the libc river.
-   Without the grun bridge it falls with the real failure.
-   With the bridge it lands on the Termux bank and runs. */
+/* Three.js scene + GLSL river/sky shaders + Web Audio synth + haptics.
+   Drag the crate over the libc river. No bridge: it falls, splash, buzz.
+   Bridge deployed: it crosses, lands, thud, runs. */
 import * as THREE from './vendor/three.module.min.js';
 
 const sceneEl = document.getElementById('crossing');
@@ -436,10 +344,46 @@ const btnBridge = document.getElementById('btn-bridge');
 const btnSend = document.getElementById('btn-send');
 const btnReset = document.getElementById('btn-reset');
 const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-
-let bridged = false, landed = false, busy = false;
 const say = html => { log.innerHTML = html; };
+const buzz = pattern => { if (navigator.vibrate) navigator.vibrate(pattern); };
 
+/* --- Web Audio: every sound synthesized, zero audio files --- */
+let audio = null;
+function ac() {
+  if (!audio) audio = new (window.AudioContext || window.webkitAudioContext)();
+  if (audio.state === 'suspended') audio.resume();
+  return audio;
+}
+function tone(freq, dur, type, gain, slideTo) {
+  try {
+    const ctx = ac(), o = ctx.createOscillator(), g = ctx.createGain();
+    o.type = type; o.frequency.setValueAtTime(freq, ctx.currentTime);
+    if (slideTo) o.frequency.exponentialRampToValueAtTime(slideTo, ctx.currentTime + dur);
+    g.gain.setValueAtTime(gain, ctx.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + dur);
+    o.connect(g).connect(ctx.destination); o.start(); o.stop(ctx.currentTime + dur);
+  } catch (e) { /* audio is garnish, never a blocker */ }
+}
+function noiseBurst(dur, filterFreq, gain) {
+  try {
+    const ctx = ac(), len = Math.floor(ctx.sampleRate * dur);
+    const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+    const d = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / len);
+    const src = ctx.createBufferSource(); src.buffer = buf;
+    const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = filterFreq;
+    const g = ctx.createGain(); g.gain.value = gain;
+    src.connect(f).connect(g).connect(ctx.destination); src.start();
+  } catch (e) { /* garnish */ }
+}
+const sfx = {
+  grab: () => tone(220, 0.08, 'triangle', 0.05, 330),
+  plank: i => tone(140 + i * 18, 0.09, 'square', 0.035),
+  splash: () => { noiseBurst(0.55, 900, 0.22); tone(300, 0.4, 'sine', 0.06, 70); },
+  land: () => { tone(96, 0.22, 'sine', 0.16, 55); setTimeout(() => tone(660, 0.14, 'triangle', 0.06), 90); setTimeout(() => tone(880, 0.2, 'triangle', 0.06), 210); }
+};
+
+/* --- renderer --- */
 let renderer;
 try {
   renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
@@ -452,63 +396,124 @@ renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(0x0c3538);
-scene.fog = new THREE.Fog(0x0c3538, 26, 46);
+const camera = new THREE.PerspectiveCamera(42, 2, 0.1, 120);
 
-const camera = new THREE.PerspectiveCamera(42, 2, 0.1, 100);
-camera.position.set(0, 8.5, 15.5);
-camera.lookAt(0, 0.4, 0);
+/* GLSL sky: dusk gradient with a low sun glow, computed per pixel */
+const sky = new THREE.Mesh(
+  new THREE.SphereGeometry(55, 24, 16),
+  new THREE.ShaderMaterial({
+    side: THREE.BackSide, depthWrite: false, fog: false,
+    uniforms: { uTime: { value: 0 } },
+    vertexShader: `
+      varying vec3 vDir;
+      void main(){ vDir = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`,
+    fragmentShader: `
+      varying vec3 vDir; uniform float uTime;
+      void main(){
+        float h = clamp(vDir.y, -0.2, 1.0);
+        vec3 deep = vec3(0.03,0.16,0.17);
+        vec3 mid  = vec3(0.05,0.30,0.32);
+        vec3 glow = vec3(0.94,0.66,0.20);
+        vec3 col = mix(deep, mid, smoothstep(-0.1, 0.55, h));
+        float sun = pow(max(dot(normalize(vDir), normalize(vec3(-0.55,0.28,-0.6))), 0.0), 18.0);
+        col += glow * sun * 0.55;
+        float stars = step(0.9985, fract(sin(dot(floor(vDir.xz*220.0), vec2(12.9898,78.233))) * 43758.5453));
+        col += vec3(0.9) * stars * smoothstep(0.35, 0.9, h) * (0.5 + 0.5*sin(uTime*2.0 + vDir.x*40.0));
+        gl_FragColor = vec4(col, 1.0);
+      }`
+  })
+);
+scene.add(sky);
+scene.fog = new THREE.Fog(0x0c3538, 30, 58);
 
 scene.add(new THREE.HemisphereLight(0xf3ecd9, 0x0c3538, 0.95));
 const sun = new THREE.DirectionalLight(0xfff2d8, 2.1);
-sun.position.set(-7, 12, 7);
-sun.castShadow = true;
+sun.position.set(-7, 12, 7); sun.castShadow = true;
 sun.shadow.mapSize.set(1024, 1024);
-sun.shadow.camera.left = -14; sun.shadow.camera.right = 14;
-sun.shadow.camera.top = 10; sun.shadow.camera.bottom = -10;
+Object.assign(sun.shadow.camera, { left: -14, right: 14, top: 10, bottom: -10 });
 scene.add(sun);
 
 const MAT = {
   sand: new THREE.MeshStandardMaterial({ color: 0xeadfc4, roughness: 1 }),
   sandEdge: new THREE.MeshStandardMaterial({ color: 0xdfcfa8, roughness: 1 }),
   ink: new THREE.MeshStandardMaterial({ color: 0x12211f, roughness: 0.65 }),
-  amber: new THREE.MeshStandardMaterial({ color: 0xf0a832, roughness: 0.5 }),
   wood: new THREE.MeshStandardMaterial({ color: 0x8a5a2b, roughness: 0.9 }),
   woodDark: new THREE.MeshStandardMaterial({ color: 0x6e451f, roughness: 0.9 })
 };
 
-/* banks */
 function bank(x) {
   const g = new THREE.Group();
   const top = new THREE.Mesh(new THREE.BoxGeometry(7, 1.6, 9), MAT.sand);
   top.position.y = -0.8; top.receiveShadow = true;
   const face = new THREE.Mesh(new THREE.BoxGeometry(7, 2.6, 9), MAT.sandEdge);
   face.position.y = -2.9;
-  g.add(top, face); g.position.x = x;
-  scene.add(g);
-  return g;
+  g.add(top, face); g.position.x = x; scene.add(g);
 }
 bank(-7.6); bank(7.6);
 
-/* river: animated plane, vertices ride a slow current */
-const riverGeo = new THREE.PlaneGeometry(8.4, 9, 42, 24);
-const river = new THREE.Mesh(riverGeo, new THREE.MeshStandardMaterial({
-  color: 0x11646b, roughness: 0.35, metalness: 0.1, flatShading: true
-}));
+/* GLSL river: flowing current, foam streaks, fresnel sheen, splash ripples.
+   uSplash is set from JS when the crate falls: xyz = center, w = start time. */
+const riverUniforms = {
+  uTime: { value: 0 },
+  uSplash: { value: new THREE.Vector4(0, 0, -10, 0) }
+};
+const river = new THREE.Mesh(
+  new THREE.PlaneGeometry(8.4, 9, 48, 32),
+  new THREE.ShaderMaterial({
+    uniforms: riverUniforms, transparent: true,
+    vertexShader: `
+      uniform float uTime; uniform vec4 uSplash;
+      varying vec2 vUv; varying vec3 vWorld; varying float vFoam;
+      void main(){
+        vUv = uv;
+        vec3 p = position;
+        float w = sin(p.x*1.5 + uTime*1.7) * 0.09 + cos(p.y*1.2 + uTime*1.15) * 0.07;
+        vec4 wp = modelMatrix * vec4(p, 1.0);
+        float age = uTime - uSplash.z;
+        float ring = 0.0;
+        if (age > 0.0 && age < 1.6) {
+          float d = distance(wp.xz, uSplash.xy);
+          ring = sin(d*7.0 - age*11.0) * exp(-d*0.85) * exp(-age*2.1) * 0.34;
+        }
+        p.z += w + ring;
+        vFoam = ring * 2.6;
+        vWorld = (modelMatrix * vec4(p,1.0)).xyz;
+        gl_Position = projectionMatrix * viewMatrix * vec4(vWorld, 1.0);
+      }`,
+    fragmentShader: `
+      uniform float uTime;
+      varying vec2 vUv; varying vec3 vWorld; varying float vFoam;
+      float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1,311.7))) * 43758.5453); }
+      float noise(vec2 p){
+        vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f);
+        return mix(mix(hash(i),hash(i+vec2(1,0)),f.x), mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x), f.y);
+      }
+      void main(){
+        vec2 flow = vec2(vWorld.x*0.9, vWorld.z*1.7 - uTime*0.85);
+        float n = noise(flow*2.2) * 0.6 + noise(flow*5.0) * 0.4;
+        vec3 deep = vec3(0.02,0.20,0.23);
+        vec3 lite = vec3(0.07,0.45,0.47);
+        vec3 col = mix(deep, lite, n);
+        float streak = smoothstep(0.72, 0.95, noise(vec2(vWorld.x*3.0, vWorld.z*0.55 - uTime*1.5)));
+        col += vec3(0.55,0.75,0.72) * streak * 0.35;
+        col += vec3(0.85,0.95,0.92) * clamp(vFoam, 0.0, 0.8);
+        float edge = smoothstep(0.0,0.10,vUv.x) * smoothstep(1.0,0.90,vUv.x);
+        gl_FragColor = vec4(col, 0.96 * edge + 0.04);
+      }`
+  })
+);
 river.rotation.x = -Math.PI / 2;
 river.position.y = -1.55;
-river.receiveShadow = true;
 scene.add(river);
-const riverBase = riverGeo.attributes.position.array.slice();
 
-/* bridge: planks that drop in one by one */
+/* bridge planks + rails */
 const bridge = new THREE.Group();
 const planks = [];
 for (let i = 0; i < 9; i++) {
   const p = new THREE.Mesh(new THREE.BoxGeometry(0.86, 0.22, 2.6), i % 2 ? MAT.woodDark : MAT.wood);
   p.position.set(-3.9 + i * 0.98, 0.12, 0);
   p.castShadow = true; p.receiveShadow = true;
-  p.scale.set(0.001, 0.001, 0.001);
+  p.scale.setScalar(0.001);
   bridge.add(p); planks.push(p);
 }
 [-1.45, 1.45].forEach(z => {
@@ -518,16 +523,16 @@ for (let i = 0; i < 9; i++) {
   bridge.add(rail);
 });
 scene.add(bridge);
-let bridgeT = 0; /* 0 hidden, 1 deployed */
+let bridgeT = 0, planksLanded = 0;
 
-/* the binary crate, with a painted label */
+/* the crate */
 function labelTexture() {
-  const c = document.createElement('canvas'); c.width = 512; c.height = 512;
+  const c = document.createElement('canvas'); c.width = c.height = 512;
   const x = c.getContext('2d');
   x.fillStyle = '#12211f'; x.fillRect(0, 0, 512, 512);
   x.strokeStyle = '#f0a832'; x.lineWidth = 14; x.strokeRect(26, 26, 460, 460);
-  x.fillStyle = '#f3ecd9'; x.font = '700 118px ui-monospace, monospace';
   x.textAlign = 'center';
+  x.fillStyle = '#f3ecd9'; x.font = '700 118px ui-monospace, monospace';
   x.fillText('claude', 256, 225);
   x.fillStyle = '#f0a832'; x.font = '700 52px ui-monospace, monospace';
   x.fillText('linux-arm64', 256, 315);
@@ -543,22 +548,21 @@ const crateBody = new THREE.Mesh(
   new THREE.MeshStandardMaterial({ map: labelTexture(), roughness: 0.6 })
 );
 crateBody.castShadow = true;
-const crateEdge = new THREE.LineSegments(
+crate.add(crateBody, new THREE.LineSegments(
   new THREE.EdgesGeometry(crateBody.geometry),
   new THREE.LineBasicMaterial({ color: 0xf0a832 })
-);
-crate.add(crateBody, crateEdge);
+));
 const HOME = new THREE.Vector3(-7.4, 1.06, 0);
 const FAR = new THREE.Vector3(7.4, 1.06, 0);
 crate.position.copy(HOME);
 scene.add(crate);
 
 /* splash particles */
-const splashN = 90;
+const splashN = 110;
 const splashGeo = new THREE.BufferGeometry();
 splashGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(splashN * 3), 3));
 const splash = new THREE.Points(splashGeo, new THREE.PointsMaterial({
-  color: 0xbfe0da, size: 0.16, transparent: true, opacity: 0
+  color: 0xbfe0da, size: 0.17, transparent: true, opacity: 0
 }));
 scene.add(splash);
 let splashVel = [], splashT = 1;
@@ -566,15 +570,17 @@ function burst(x) {
   const pos = splashGeo.attributes.position.array;
   splashVel = [];
   for (let i = 0; i < splashN; i++) {
-    pos[i * 3] = x; pos[i * 3 + 1] = -1.3; pos[i * 3 + 2] = (Math.random() - 0.5) * 1.6;
-    splashVel.push([(Math.random() - 0.5) * 3.4, 2.4 + Math.random() * 3.2, (Math.random() - 0.5) * 3.4]);
+    pos[i * 3] = x; pos[i * 3 + 1] = -1.3; pos[i * 3 + 2] = (Math.random() - 0.5) * 1.7;
+    splashVel.push([(Math.random() - 0.5) * 3.6, 2.6 + Math.random() * 3.4, (Math.random() - 0.5) * 3.6]);
   }
   splashGeo.attributes.position.needsUpdate = true;
   splashT = 0;
+  riverUniforms.uSplash.value.set(x, 0, clock.elapsedTime, 1);
+  sfx.splash(); buzz([60, 40, 90]);
 }
 
-/* animation state */
-let anim = null; /* {kind, t, from, to} */
+/* state + animation */
+let bridged = false, landed = false, busy = false, anim = null;
 const clock = new THREE.Clock();
 const easeInOut = t => t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
 
@@ -586,20 +592,21 @@ function fall() {
 function land() {
   landed = true; busy = false;
   hint.textContent = 'landed. it runs.';
+  sfx.land(); buzz(35);
   say('<span class="ok">crossed.</span> grun carried it over the libc divide. that is the whole project: now do it in Termux, ticket 01 below.');
 }
 function judge() {
-  const x = crate.position.x;
-  if (x > -4.2) {
+  if (crate.position.x > -4.2) {
     if (bridged) { busy = true; anim = { kind: 'walk', t: 0, from: crate.position.clone(), to: FAR.clone() }; }
     else fall();
   } else {
-    busy = true; anim = { kind: 'walk', t: 0, from: crate.position.clone(), to: HOME.clone(), quiet: true };
+    busy = true;
+    anim = { kind: 'walk', t: 0, from: crate.position.clone(), to: HOME.clone(), quiet: true };
     say('still on the glibc bank. the river is the libc divide; the bridge is grun.');
   }
 }
 
-/* dragging along the crossing axis */
+/* dragging */
 const ray = new THREE.Raycaster();
 const dragPlane = new THREE.Plane(new THREE.Vector3(0, 0, 1), 0);
 const hit = new THREE.Vector3();
@@ -616,6 +623,7 @@ canvas.addEventListener('pointerdown', e => {
   if (x === null || Math.abs(x - crate.position.x) > 2.4) return;
   dragging = true; grabOffset = crate.position.x - x;
   canvas.setPointerCapture(e.pointerId);
+  sfx.grab(); buzz(12);
   hint.textContent = bridged ? 'across the bridge…' : 'careful, no bridge…';
 });
 canvas.addEventListener('pointermove', e => {
@@ -636,9 +644,10 @@ canvas.addEventListener('pointercancel', endDrag);
 
 btnBridge.addEventListener('click', () => {
   if (bridged) return;
-  bridged = true;
+  bridged = true; planksLanded = 0;
   btnBridge.textContent = 'Bridge deployed: grun';
   btnBridge.disabled = true;
+  buzz(20);
   if (!landed) {
     hint.textContent = 'drag the crate across';
     say('bridge down. grun spans the libc divide. now drag the crate, or send it.');
@@ -647,25 +656,34 @@ btnBridge.addEventListener('click', () => {
 btnSend.addEventListener('click', () => {
   if (busy || landed) return;
   busy = true;
-  if (bridged) anim = { kind: 'walk', t: 0, from: crate.position.clone(), to: FAR.clone() };
-  else anim = { kind: 'walk', t: 0, from: crate.position.clone(), to: new THREE.Vector3(0, 1.06, 0), thenFall: true };
+  anim = bridged
+    ? { kind: 'walk', t: 0, from: crate.position.clone(), to: FAR.clone() }
+    : { kind: 'walk', t: 0, from: crate.position.clone(), to: new THREE.Vector3(0, 1.06, 0), thenFall: true };
 });
 btnReset.addEventListener('click', () => {
   bridged = false; landed = false; busy = false; anim = null;
   btnBridge.textContent = 'Deploy the grun bridge';
   btnBridge.disabled = false;
   hint.textContent = 'drag the crate across';
-  crate.position.copy(HOME); crate.rotation.set(0, 0, 0); crate.visible = true;
+  crate.position.copy(HOME); crate.rotation.set(0, 0, 0);
   say('drag the crate, or send it. mind the river.');
 });
 
+/* camera: fit phone and pc, gentle parallax from pointer or tilt */
+let parX = 0, parY = 0;
+window.addEventListener('pointermove', e => {
+  parX = (e.clientX / window.innerWidth - 0.5) * 1.6;
+  parY = (e.clientY / window.innerHeight - 0.5) * 0.8;
+});
+window.addEventListener('deviceorientation', e => {
+  if (e.gamma === null) return;
+  parX = THREE.MathUtils.clamp(e.gamma / 28, -1, 1) * 1.6;
+  parY = THREE.MathUtils.clamp((e.beta - 45) / 40, -1, 1) * 0.8;
+});
 function resize() {
   const w = sceneEl.clientWidth, h = sceneEl.clientHeight;
   renderer.setSize(w, h, false);
   camera.aspect = w / h;
-  camera.position.z = w < 640 ? 21 : 15.5;
-  camera.position.y = w < 640 ? 10.5 : 8.5;
-  camera.lookAt(0, 0.4, 0);
   camera.updateProjectionMatrix();
 }
 window.addEventListener('resize', resize);
@@ -675,23 +693,22 @@ function frame() {
   requestAnimationFrame(frame);
   const dt = Math.min(clock.getDelta(), 0.05);
   const t = clock.elapsedTime;
+  riverUniforms.uTime.value = reduced ? 0 : t;
+  sky.material.uniforms.uTime.value = t;
 
-  if (!reduced) {
-    const pos = riverGeo.attributes.position;
-    for (let i = 0; i < pos.count; i++) {
-      const x = riverBase[i * 3], y = riverBase[i * 3 + 1];
-      pos.setZ(i, Math.sin(x * 1.4 + t * 1.6) * 0.09 + Math.cos(y * 1.1 + t * 1.1) * 0.07);
-    }
-    pos.needsUpdate = true;
-    riverGeo.computeVertexNormals();
-  }
+  const narrow = sceneEl.clientWidth < 640;
+  const camZ = narrow ? 21.5 : 15.5, camY = narrow ? 10.5 : 8.5;
+  camera.position.x += ((reduced ? 0 : parX) - camera.position.x) * 0.04;
+  camera.position.y += ((camY - (reduced ? 0 : parY)) - camera.position.y) * 0.04;
+  camera.position.z = camZ;
+  camera.lookAt(0, 0.4, 0);
 
-  /* bridge planks drop in staggered */
   const target = bridged ? 1 : 0;
   bridgeT += Math.sign(target - bridgeT) * Math.min(Math.abs(target - bridgeT), dt * 1.4);
   planks.forEach((p, i) => {
     const local = THREE.MathUtils.clamp(bridgeT * 1.6 - i * 0.07, 0.001, 1);
-    p.scale.set(local, local, local);
+    if (bridged && local >= 1 && planksLanded <= i) { planksLanded = i + 1; sfx.plank(i); }
+    p.scale.setScalar(local);
     p.position.y = 0.12 + (1 - local) * 1.6;
   });
   bridge.children.forEach(c => { if (c.name === 'rail') c.scale.x = Math.max(0.001, bridgeT); });
@@ -700,8 +717,7 @@ function frame() {
     anim.t += dt / (anim.kind === 'fall' ? 0.62 : 1.15);
     const k = Math.min(anim.t, 1);
     if (anim.kind === 'walk') {
-      const e = easeInOut(k);
-      crate.position.lerpVectors(anim.from, anim.to, e);
+      crate.position.lerpVectors(anim.from, anim.to, easeInOut(k));
       crate.position.y = 1.06 + Math.abs(Math.sin(k * Math.PI * 5)) * 0.14;
       crate.rotation.z = Math.sin(k * Math.PI * 5) * 0.05;
       if (k >= 1) {
@@ -711,7 +727,7 @@ function frame() {
         else if (a.quiet) busy = false;
         else land();
       }
-    } else if (anim.kind === 'fall') {
+    } else {
       crate.position.y = anim.from.y - k * k * 3.4;
       crate.rotation.z = -k * 0.9;
       crate.rotation.x = k * 0.5;
@@ -746,6 +762,35 @@ function frame() {
   renderer.render(scene, camera);
 }
 frame();
+</script>
+
+<script>
+/* copy buttons, with a fallback for older browsers */
+(function () {
+  var status = document.getElementById('copy-status');
+  document.querySelectorAll('[data-copy]').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var text = btn.getAttribute('data-copy');
+      function done() {
+        var orig = btn.textContent;
+        btn.textContent = 'Copied';
+        status.textContent = 'Copied to clipboard.';
+        setTimeout(function () { btn.textContent = orig; }, 1800);
+      }
+      function fallback() {
+        var ta = document.createElement('textarea');
+        ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
+        document.body.appendChild(ta); ta.select();
+        try { document.execCommand('copy'); done(); }
+        catch (e) { status.textContent = 'Copy failed. Select the command and copy it manually.'; }
+        document.body.removeChild(ta);
+      }
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(done, fallback);
+      } else fallback();
+    });
+  });
+})();
 </script>
 </body>
 </html>
