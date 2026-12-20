@@ -160,6 +160,9 @@ footer a:hover{color:var(--ink);text-decoration:underline;text-underline-offset:
   .bank-label b{font-size:13px}
   .river-label{display:none}
 }
+.sign-post .fix b{color:#ffd98a}
+.sign-post p{margin-bottom:12px}
+.ticket .no{font-size:11.5px;line-height:1.55}
 </style>
 </head>
 <body>
@@ -201,7 +204,7 @@ footer a:hover{color:var(--ink);text-decoration:underline;text-underline-offset:
           <div class="stub">
             <div><p class="route-name">shell</p><p class="for">for beginners, one command</p></div>
             <p class="no">ticket 01 · recommended</p>
-            <p class="no">glibc → grun → termux<br>crossing ~2 min · no root</p>
+            <p class="no">glibc → termux<br>crossing ~2 min · no root</p>
           </div>
           <div class="body">
             <div class="cmdbar">
@@ -215,7 +218,7 @@ footer a:hover{color:var(--ink);text-decoration:underline;text-underline-offset:
           <div class="stub">
             <div><p class="route-name">npm</p><p class="for">for npm-managed updates</p></div>
             <p class="no">ticket 02 · @xurxuo</p>
-            <p class="no">glibc → grun → termux<br>updates via npm · no root</p>
+            <p class="no">glibc → termux<br>updates via npm · no root</p>
           </div>
           <div class="body">
             <div class="cmdbar">
@@ -230,7 +233,7 @@ footer a:hover{color:var(--ink);text-decoration:underline;text-underline-offset:
           <div class="stub">
             <div><p class="route-name">rust</p><p class="for">for a compiled launcher</p></div>
             <p class="no">ticket 03 · cargo</p>
-            <p class="no">glibc → grun → termux<br>compiled launcher · no root</p>
+            <p class="no">glibc → termux<br>compiled launcher · no root</p>
           </div>
           <div class="body">
             <div class="cmdbar">
@@ -499,9 +502,9 @@ const phoneBody = new THREE.Mesh(
 phoneBody.castShadow = true;
 const screenTex = canvasTex(256, 512, (x, w, h) => {
   x.fillStyle = '#0b1512'; x.fillRect(0, 0, w, h);
-  x.fillStyle = '#f0a832'; x.font = '700 30px ui-monospace, monospace';
+  x.fillStyle = '#f0a832'; x.font = '700 40px ui-monospace, monospace';
   x.fillText('termux', 26, 58);
-  x.font = '24px ui-monospace, monospace'; x.fillStyle = '#9fd8c0';
+  x.font = '700 34px ui-monospace, monospace'; x.fillStyle = '#b8f0d4';
   x.fillText('$ claude', 26, 118);
   x.fillStyle = '#5d7a6e';
   x.fillText('waiting for', 26, 168);
@@ -515,7 +518,8 @@ const screen = new THREE.Mesh(
 );
 screen.position.z = 0.12;
 phone.add(phoneBody, screen);
-phone.position.set(9.6, 1.78, -2.1);
+phone.position.set(9.5, 2.05, -1.5);
+phone.scale.setScalar(1.22);
 phone.rotation.set(-0.1, -0.42, 0.03);
 scene.add(phone);
 const phoneGlow = new THREE.PointLight(0xf0a832, 6, 7);
@@ -548,8 +552,8 @@ function signpost(x, z, title, sub, flip) {
   g.rotation.y = flip ? -0.24 : 0.24;
   scene.add(g);
 }
-signpost(-5.4, 2.5, 'glibc linux', "the binary's home", false);
-signpost(5.4, 2.5, 'termux', 'bionic android', true);
+signpost(-6.1, 3.6, 'glibc linux', "the binary's home", false);
+signpost(6.1, 3.6, 'termux', 'bionic android', true);
 
 /* rocks along the waterline, pines on the banks, drifting clouds */
 const rockMat = new THREE.MeshStandardMaterial({ color: 0x7d8a84, roughness: 1, flatShading: true });
@@ -745,20 +749,20 @@ function burst(x) {
 }
 
 /* state */
-let bridged = false, landed = false, failed = false, dragging = false;
+let bridged = false, landed = false, failed = false, dragging = false, sending = false;
 const clock = new THREE.Clock();
 let dragTargetX = HOME.x;
 
 function failInRiver() {
   if (failed || landed) return;
-  failed = true;
+  failed = true; sending = false;
   burst(crate.position.x);
   say('<span class="err">exec failed:</span> interpreter not found. a glibc binary cannot start on Bionic. deploy the bridge, then try again.');
   setTimeout(resetCrate, 1300);
 }
 function land() {
   if (landed) return;
-  landed = true;
+  landed = true; sending = false;
   hint.textContent = 'landed. it runs.';
   sfx.land(); buzz(35);
   say('<span class="ok">crossed.</span> grun carried it over the libc divide. that is the whole project: now do it in Termux, ticket 01 below.');
@@ -820,6 +824,7 @@ btnSend.addEventListener('click', () => {
   const dx = FAR.x - crateBodyP.position.x;
   crateBodyP.velocity.set(Math.max(4.2, dx * 0.85), 3.4, 0);
   crateBodyP.angularVelocity.set(0, 0, -1.6);
+  sending = true;
   sfx.grab();
 });
 btnReset.addEventListener('click', () => {
@@ -884,6 +889,13 @@ function frame() {
     crateBodyP.velocity.y = THREE.MathUtils.clamp((1.35 - crateBodyP.position.y) * 7, -4, 5);
     crateBodyP.velocity.z = -crateBodyP.position.z * 6;
     crateBodyP.angularVelocity.scale(0.82, crateBodyP.angularVelocity);
+  }
+  if (sending && !landed && !failed) {
+    crateBodyP.wakeUp();
+    if (crateBodyP.position.x < 6.2) {
+      crateBodyP.velocity.x = Math.max(crateBodyP.velocity.x, 3.4);
+      crateBodyP.angularVelocity.scale(0.9, crateBodyP.angularVelocity);
+    } else sending = false;
   }
   world.step(1 / 60, dt, 3);
   crate.position.copy(crateBodyP.position);
