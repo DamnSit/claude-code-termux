@@ -17,7 +17,7 @@
    crate over the libc river; without the grun bridge it falls with the
    real exec failure, with the bridge it lands and runs. */
 :root{
-  --paper:#f3ecd9; --sand:#eadfc4; --ink:#12211f; --ink-soft:#44554f;
+  --paper:#e7dcc0; --card:#f8f2df; --sand:#e2d3ac; --ink:#12211f; --ink-soft:#2f3f39;
   --amber:#f0a832; --amber-ink:#2a1a02; --amber-deep:#8a5405; --line:#cbbd97;
   --sans:ui-sans-serif,system-ui,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
   --mono:ui-monospace,"SF Mono","Cascadia Mono",Menlo,Consolas,monospace;
@@ -48,7 +48,7 @@ h1 .amber{color:var(--amber-deep)}
 .lede strong{color:var(--ink)}
 
 /* scene */
-.scene{position:relative;margin-top:26px;height:min(62svh,480px);min-height:380px;border:3px solid var(--ink);border-radius:var(--radius);overflow:hidden;background:#0c3538}
+.scene{position:relative;margin-top:26px;width:min(1180px,calc(100vw - 24px));left:50%;transform:translateX(-50%);height:min(62svh,480px);min-height:380px;border:3px solid var(--ink);border-radius:var(--radius);overflow:hidden;background:#0c3538}
 #stage{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}
 #stage:active{cursor:grabbing}
 .bank-label{position:absolute;top:14px;z-index:6;font-family:var(--mono);font-size:12px;color:var(--ink);background:var(--paper);border:2px solid var(--ink);border-radius:10px;padding:7px 11px;pointer-events:none}
@@ -61,7 +61,7 @@ h1 .amber{color:var(--amber-deep)}
 
 /* controls */
 .controls{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px;width:100%}
-.btn{font-family:var(--mono);font-size:13.5px;font-weight:700;padding:13px 12px;min-height:52px;border:3px solid var(--ink);border-radius:12px;background:var(--paper);color:var(--ink)}
+.btn{font-family:var(--sans);letter-spacing:.01em;font-size:13.5px;font-weight:700;padding:13px 12px;min-height:52px;border:3px solid var(--ink);border-radius:12px;background:var(--paper);color:var(--ink)}
 .btn:hover{background:var(--sand)}
 .btn.primary{background:var(--amber);color:var(--amber-ink)}
 .btn.primary:hover{background:#f7ba4e}
@@ -78,7 +78,7 @@ h2.title{font-size:clamp(29px,6vw,44px);letter-spacing:-.025em;line-height:1.05;
 
 /* tickets */
 .tickets{margin-top:32px;display:grid;gap:16px}
-.ticket{border:3px solid var(--ink);border-radius:var(--radius);background:var(--sand);overflow:hidden}
+.ticket{border:3px solid var(--ink);border-radius:var(--radius);background:var(--card);overflow:hidden}
 .ticket .stub{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:16px 18px;border-bottom:3px dashed var(--ink)}
 .ticket .route-name{font-family:var(--mono);font-size:20px;font-weight:700}
 .ticket .for{font-size:13.5px;color:var(--ink-soft)}
@@ -98,23 +98,31 @@ h2.title{font-size:clamp(29px,6vw,44px);letter-spacing:-.025em;line-height:1.05;
 .settings h3{font-size:23px;letter-spacing:-.02em;margin-bottom:8px}
 .settings p{color:var(--ink-soft);font-size:15.5px}
 .settings p code{font-family:var(--mono);font-size:.92em;color:var(--ink)}
-.settings .panel{margin-top:16px;border:3px solid var(--ink);border-radius:var(--radius);background:var(--sand);overflow:hidden}
+.settings .panel{margin-top:16px;border:3px solid var(--ink);border-radius:var(--radius);background:var(--card);overflow:hidden}
 .settings pre{font-family:var(--mono);font-size:13px;line-height:1.7;padding:18px;overflow-x:auto}
 .settings .copy-row{border-top:1px solid var(--line);display:flex;justify-content:flex-end}
 .settings .copy-btn{min-height:48px}
 
 /* signs */
 .signs{margin-top:32px;display:grid;gap:14px}
-.sign-post{border:3px solid var(--ink);border-radius:var(--radius);background:var(--paper);padding:20px;display:flex;flex-direction:column}
-.sign-post .depth{font-family:var(--mono);font-size:12.5px;color:var(--amber-deep);font-weight:700}
+.sign-post{position:relative;border:3px solid var(--ink);border-radius:8px;background:linear-gradient(180deg,#a9743a,#8a5a2b);color:#f8f2df;padding:20px;display:flex;flex-direction:column;box-shadow:0 10px 0 -4px rgba(18,33,31,.25)}
+.sign-post::after{content:"";position:absolute;left:50%;bottom:-34px;width:14px;height:34px;transform:translateX(-50%);background:#6e451f;border:3px solid var(--ink);border-top:none;z-index:-1}
+.signs{padding-bottom:36px}
+.sign-post h3{color:#fff}
+.sign-post p{color:#f3e6c8}
+.sign-post p code{color:#fff}
+.sign-post .depth{color:#ffd98a}
+.sign-post .fix{border-top-color:rgba(248,242,223,.45)}
+.sign-post .fix b{color:#ffd98a}
+.sign-post .depth{font-family:var(--mono);font-size:12.5px;font-weight:700}
 .sign-post h3{font-size:18px;margin:8px 0 6px}
-.sign-post p{color:var(--ink-soft);font-size:15px}
+.sign-post p{font-size:15px}
 .sign-post p code{font-family:var(--mono);font-size:.92em;color:var(--ink)}
 .sign-post .fix{margin-top:auto;padding-top:14px;border-top:2px dashed var(--line);font-size:15px}
 .sign-post .fix b{font-family:var(--mono);font-size:13px;color:var(--ink)}
 
 /* timetable */
-.table-scroll{margin-top:32px;overflow-x:auto;border:3px solid var(--ink);border-radius:var(--radius);background:var(--sand)}
+.table-scroll{margin-top:32px;overflow-x:auto;border:3px solid var(--ink);border-radius:var(--radius);background:var(--card)}
 table{width:100%;border-collapse:collapse;min-width:620px}
 th,td{text-align:left;padding:14px 18px;font-size:15px;border-bottom:1px solid var(--line)}
 thead th{font-family:var(--mono);font-size:13px;color:var(--ink-soft);border-bottom:3px solid var(--ink)}
@@ -174,9 +182,6 @@ footer a:hover{color:var(--ink);text-decoration:underline;text-underline-offset:
 
     <div class="scene" id="crossing">
       <canvas id="stage" aria-label="3D scene: drag the claude binary crate across the libc river to the Termux bank. Without the grun bridge it falls; with the bridge it lands and runs."></canvas>
-      <p class="bank-label left"><b>glibc linux</b>the binary's home bank</p>
-      <p class="bank-label right"><b>termux</b>bionic android, your phone</p>
-      <p class="river-label">the libc divide</p>
       <p class="drag-hint" id="drag-hint">drag the crate across</p>
       <p class="stage-fallback" id="stage-fallback" hidden>3D could not start on this device. The buttons below still tell the story: deploy the bridge, then send the binary.</p>
     </div>
@@ -196,6 +201,7 @@ footer a:hover{color:var(--ink);text-decoration:underline;text-underline-offset:
           <div class="stub">
             <div><p class="route-name">shell</p><p class="for">for beginners, one command</p></div>
             <p class="no">ticket 01 · recommended</p>
+            <p class="no">glibc → grun → termux<br>crossing ~2 min · no root</p>
           </div>
           <div class="body">
             <div class="cmdbar">
@@ -209,6 +215,7 @@ footer a:hover{color:var(--ink);text-decoration:underline;text-underline-offset:
           <div class="stub">
             <div><p class="route-name">npm</p><p class="for">for npm-managed updates</p></div>
             <p class="no">ticket 02 · @xurxuo</p>
+            <p class="no">glibc → grun → termux<br>updates via npm · no root</p>
           </div>
           <div class="body">
             <div class="cmdbar">
@@ -223,6 +230,7 @@ footer a:hover{color:var(--ink);text-decoration:underline;text-underline-offset:
           <div class="stub">
             <div><p class="route-name">rust</p><p class="for">for a compiled launcher</p></div>
             <p class="no">ticket 03 · cargo</p>
+            <p class="no">glibc → grun → termux<br>compiled launcher · no root</p>
           </div>
           <div class="body">
             <div class="cmdbar">
@@ -303,10 +311,7 @@ footer a:hover{color:var(--ink);text-decoration:underline;text-underline-offset:
 
     <section class="closing">
       <h2 class="title">You crossed it here.<br>Now cross it in Termux.</h2>
-      <div class="cmdbar">
-        <code><span class="prompt">$ </span>curl -fsSL https://raw.githubusercontent.com/DamnSit/claude-code-termux/main/install-secure.sh | bash</code>
-        <button class="copy-btn" type="button" data-copy="curl -fsSL https://raw.githubusercontent.com/DamnSit/claude-code-termux/main/install-secure.sh | bash">Copy</button>
-      </div>
+      <p class="section-lede">One command on ticket 01 and the bridge is yours. If the crossing snags, the troubleshooting page walks the same riverbank.</p>
       <div class="links">
         <a href="https://github.com/DamnSit/claude-code-termux" target="_blank" rel="noopener noreferrer">Source on GitHub</a>
         <a href="https://github.com/DamnSit/claude-code-termux/blob/main/TROUBLESHOOTING.md" target="_blank" rel="noopener noreferrer">Troubleshooting</a>
@@ -323,7 +328,7 @@ footer a:hover{color:var(--ink);text-decoration:underline;text-underline-offset:
         <a href="https://www.npmjs.com/package/@xurxuo/claude-code-termux" target="_blank" rel="noopener noreferrer">npm</a>
         <a href="https://github.com/DamnSit/claude-code-termux/blob/main/TROUBLESHOOTING.md" target="_blank" rel="noopener noreferrer">Troubleshooting</a>
       </span>
-      <span>open source · MIT · ARM64 Android · three.js + GLSL + cannon-es + GSAP</span>
+      <span>open source · MIT · ARM64 Android</span>
     </div>
   </footer>
 </div>
@@ -452,6 +457,137 @@ function bank(x) {
   g.add(top, face); g.position.x = x; scene.add(g);
 }
 bank(-7.6); bank(7.6);
+
+
+/* --- crafted world: procedural textures, destination phone, in-world signs --- */
+function canvasTex(w, h, draw) {
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  draw(c.getContext('2d'), w, h);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  return t;
+}
+const sandTex = canvasTex(256, 256, (x, w, h) => {
+  x.fillStyle = '#e8d9b4'; x.fillRect(0, 0, w, h);
+  for (let i = 0; i < 2600; i++) {
+    x.fillStyle = ['#dcc794', '#f2e5c2', '#cdb47e', '#e2d0a2'][i % 4];
+    x.fillRect(Math.random() * w, Math.random() * h, 2.4, 2.4);
+  }
+});
+sandTex.repeat.set(3, 3);
+MAT.sand.map = sandTex; MAT.sand.needsUpdate = true;
+const woodTex = canvasTex(256, 256, (x, w, h) => {
+  x.fillStyle = '#96652f'; x.fillRect(0, 0, w, h);
+  for (let i = 0; i < 46; i++) {
+    x.strokeStyle = i % 2 ? 'rgba(90,55,18,.45)' : 'rgba(190,135,70,.5)';
+    x.lineWidth = 1 + Math.random() * 2.4;
+    x.beginPath();
+    const y = Math.random() * h;
+    x.moveTo(0, y); x.bezierCurveTo(w * .3, y + 6, w * .7, y - 6, w, y + 3); x.stroke();
+  }
+});
+MAT.wood.map = woodTex; MAT.wood.needsUpdate = true;
+MAT.woodDark.map = woodTex; MAT.woodDark.color.set(0xb98d5f); MAT.woodDark.needsUpdate = true;
+
+/* the destination: a phone on the Termux bank, terminal lit, waiting */
+const phone = new THREE.Group();
+const phoneBody = new THREE.Mesh(
+  new THREE.BoxGeometry(1.7, 3.5, 0.22),
+  new THREE.MeshStandardMaterial({ color: 0x1a2422, roughness: 0.35, metalness: 0.35 })
+);
+phoneBody.castShadow = true;
+const screenTex = canvasTex(256, 512, (x, w, h) => {
+  x.fillStyle = '#0b1512'; x.fillRect(0, 0, w, h);
+  x.fillStyle = '#f0a832'; x.font = '700 30px ui-monospace, monospace';
+  x.fillText('termux', 26, 58);
+  x.font = '24px ui-monospace, monospace'; x.fillStyle = '#9fd8c0';
+  x.fillText('$ claude', 26, 118);
+  x.fillStyle = '#5d7a6e';
+  x.fillText('waiting for', 26, 168);
+  x.fillText('the binary…', 26, 204);
+  x.fillStyle = '#f0a832'; x.fillRect(26, 232, 16, 30);
+});
+screenTex.wrapS = screenTex.wrapT = THREE.ClampToEdgeWrapping;
+const screen = new THREE.Mesh(
+  new THREE.PlaneGeometry(1.48, 3.2),
+  new THREE.MeshBasicMaterial({ map: screenTex })
+);
+screen.position.z = 0.12;
+phone.add(phoneBody, screen);
+phone.position.set(9.6, 1.78, -2.1);
+phone.rotation.set(-0.1, -0.42, 0.03);
+scene.add(phone);
+const phoneGlow = new THREE.PointLight(0xf0a832, 6, 7);
+phoneGlow.position.set(9.2, 2.2, -1.2);
+scene.add(phoneGlow);
+
+/* in-world wooden signposts instead of floating HTML pills */
+function signpost(x, z, title, sub, flip) {
+  const g = new THREE.Group();
+  const post = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.11, 1.9, 8), MAT.woodDark);
+  post.position.y = 0.95; post.castShadow = true;
+  const boardTex = canvasTex(512, 192, (c, w, h) => {
+    c.fillStyle = '#8a5a2b'; c.fillRect(0, 0, w, h);
+    c.strokeStyle = '#5e3c17'; c.lineWidth = 10; c.strokeRect(8, 8, w - 16, h - 16);
+    c.textAlign = 'center';
+    c.fillStyle = '#f8f2df'; c.font = '700 62px ui-monospace, monospace';
+    c.fillText(title, w / 2, 88);
+    c.fillStyle = '#ffd98a'; c.font = '38px ui-monospace, monospace';
+    c.fillText(sub, w / 2, 148);
+  });
+  boardTex.wrapS = boardTex.wrapT = THREE.ClampToEdgeWrapping;
+  const board = new THREE.Mesh(
+    new THREE.BoxGeometry(2.5, 0.94, 0.12),
+    [MAT.woodDark, MAT.woodDark, MAT.woodDark, MAT.woodDark,
+     new THREE.MeshStandardMaterial({ map: boardTex, roughness: 0.9 }), MAT.woodDark]
+  );
+  board.position.y = 1.95; board.castShadow = true;
+  g.add(post, board);
+  g.position.set(x, 0, z);
+  g.rotation.y = flip ? -0.24 : 0.24;
+  scene.add(g);
+}
+signpost(-5.4, 2.5, 'glibc linux', "the binary's home", false);
+signpost(5.4, 2.5, 'termux', 'bionic android', true);
+
+/* rocks along the waterline, pines on the banks, drifting clouds */
+const rockMat = new THREE.MeshStandardMaterial({ color: 0x7d8a84, roughness: 1, flatShading: true });
+for (let i = 0; i < 16; i++) {
+  const side = i % 2 ? 1 : -1;
+  const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(0.22 + Math.random() * 0.34), rockMat);
+  rock.position.set(side * (4.05 + Math.random() * 0.5), -1.15 + Math.random() * 0.5, -4 + Math.random() * 8);
+  rock.rotation.set(Math.random() * 3, Math.random() * 3, Math.random() * 3);
+  rock.castShadow = true;
+  scene.add(rock);
+}
+const pineMat = new THREE.MeshStandardMaterial({ color: 0x1d4a3a, roughness: 1, flatShading: true });
+[[-9.8, -3.2, 1.25], [-6.2, -3.6, 0.9], [6.4, -3.7, 1.0], [10.4, -3.1, 1.35], [-10.6, 1.8, 0.8], [10.8, 2.0, 0.85]].forEach(([x, z, sc]) => {
+  const tree = new THREE.Group();
+  const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.18, 0.9, 7), MAT.woodDark);
+  trunk.position.y = 0.45;
+  tree.add(trunk);
+  [[1.05, 1.5, 1.35], [0.8, 1.25, 2.2], [0.52, 1.0, 2.95]].forEach(([r, hh, y]) => {
+    const cone = new THREE.Mesh(new THREE.ConeGeometry(r, hh, 8), pineMat);
+    cone.position.y = y; cone.castShadow = true;
+    tree.add(cone);
+  });
+  tree.position.set(x, 0, z); tree.scale.setScalar(sc);
+  scene.add(tree);
+});
+const clouds = [];
+const cloudMat = new THREE.MeshStandardMaterial({ color: 0xf3ecd9, roughness: 1, flatShading: true, transparent: true, opacity: 0.92 });
+[[-9, 7.5, -9], [2, 9, -11], [10, 8, -8]].forEach(([x, y, z]) => {
+  const cloud = new THREE.Group();
+  for (let i = 0; i < 4; i++) {
+    const puff = new THREE.Mesh(new THREE.IcosahedronGeometry(0.8 + Math.random() * 0.7, 0), cloudMat);
+    puff.position.set(i * 1.05 - 1.6, Math.random() * 0.4, Math.random() * 0.5);
+    puff.scale.y = 0.55;
+    cloud.add(puff);
+  }
+  cloud.position.set(x, y, z);
+  scene.add(cloud); clouds.push(cloud);
+});
 
 /* GLSL river: flowing current, foam streaks, fresnel sheen, splash ripples.
    uSplash is set from JS when the crate falls: xyz = center, w = start time. */
@@ -720,6 +856,8 @@ function frame() {
   const dt = Math.min(clock.getDelta(), 0.05);
   const t = clock.elapsedTime;
   riverUniforms.uTime.value = reduced ? 0 : t;
+  if (!reduced) clouds.forEach((c, i) => { c.position.x += dt * (0.14 + i * 0.05); if (c.position.x > 16) c.position.x = -16; });
+  phoneGlow.intensity = 5.4 + Math.sin(t * 2.2) * 0.9;
   sky.material.uniforms.uTime.value = t;
 
   const narrow = sceneEl.clientWidth < 640;
