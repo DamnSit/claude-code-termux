@@ -323,18 +323,20 @@ footer a:hover{color:var(--ink);text-decoration:underline;text-underline-offset:
         <a href="https://www.npmjs.com/package/@xurxuo/claude-code-termux" target="_blank" rel="noopener noreferrer">npm</a>
         <a href="https://github.com/DamnSit/claude-code-termux/blob/main/TROUBLESHOOTING.md" target="_blank" rel="noopener noreferrer">Troubleshooting</a>
       </span>
-      <span>open source · MIT · ARM64 Android</span>
+      <span>open source · MIT · ARM64 Android · three.js + GLSL + cannon-es + GSAP</span>
     </div>
   </footer>
 </div>
 
 <p class="sr-only" role="status" id="copy-status"></p>
 
+<script src="./vendor/gsap.min.js"></script>
 <script type="module">
 /* Three.js scene + GLSL river/sky shaders + Web Audio synth + haptics.
    Drag the crate over the libc river. No bridge: it falls, splash, buzz.
    Bridge deployed: it crosses, lands, thud, runs. */
 import * as THREE from './vendor/three.module.min.js';
+import * as CANNON from './vendor/cannon-es.js';
 
 const sceneEl = document.getElementById('crossing');
 const canvas = document.getElementById('stage');
@@ -557,6 +559,33 @@ const FAR = new THREE.Vector3(7.4, 1.06, 0);
 crate.position.copy(HOME);
 scene.add(crate);
 
+/* --- cannon-es physics: the crate is a real rigid body now.
+   Drag it, throw it, it obeys gravity and collides with banks and bridge. --- */
+const world = new CANNON.World({ gravity: new CANNON.Vec3(0, -18, 0) });
+world.broadphase = new CANNON.SAPBroadphase(world);
+world.allowSleep = true;
+const groundMat = new CANNON.Material('ground');
+const crateMat = new CANNON.Material('crate');
+world.addContactMaterial(new CANNON.ContactMaterial(groundMat, crateMat, {
+  friction: 0.55, restitution: 0.18
+}));
+function staticBox(x, y, z, hx, hy, hz) {
+  const b = new CANNON.Body({ mass: 0, material: groundMat, shape: new CANNON.Box(new CANNON.Vec3(hx, hy, hz)) });
+  b.position.set(x, y, z); world.addBody(b); return b;
+}
+staticBox(-7.6, -0.8, 0, 3.5, 0.8, 4.5);   /* left bank top at y=0 */
+staticBox(7.6, -0.8, 0, 3.5, 0.8, 4.5);    /* right bank */
+const bridgeBody = staticBox(0, 0.12, 0, 4.3, 0.11, 1.3);
+world.removeBody(bridgeBody);               /* enters the world when deployed */
+const crateBodyP = new CANNON.Body({
+  mass: 2.2, material: crateMat,
+  shape: new CANNON.Box(new CANNON.Vec3(1.05, 1.05, 1.05)),
+  position: new CANNON.Vec3(HOME.x, HOME.y, 0),
+  linearDamping: 0.04, angularDamping: 0.35, allowSleep: true,
+  sleepSpeedLimit: 0.35, sleepTimeLimit: 0.5
+});
+world.addBody(crateBodyP);
+
 /* splash particles */
 const splashN = 110;
 const splashGeo = new THREE.BufferGeometry();
@@ -579,38 +608,39 @@ function burst(x) {
   sfx.splash(); buzz([60, 40, 90]);
 }
 
-/* state + animation */
-let bridged = false, landed = false, busy = false, anim = null;
+/* state */
+let bridged = false, landed = false, failed = false, dragging = false;
 const clock = new THREE.Clock();
-const easeInOut = t => t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+let dragTargetX = HOME.x;
 
-function fall() {
-  busy = true;
-  anim = { kind: 'fall', t: 0, from: crate.position.clone() };
+function failInRiver() {
+  if (failed || landed) return;
+  failed = true;
+  burst(crate.position.x);
   say('<span class="err">exec failed:</span> interpreter not found. a glibc binary cannot start on Bionic. deploy the bridge, then try again.');
+  setTimeout(resetCrate, 1300);
 }
 function land() {
-  landed = true; busy = false;
+  if (landed) return;
+  landed = true;
   hint.textContent = 'landed. it runs.';
   sfx.land(); buzz(35);
   say('<span class="ok">crossed.</span> grun carried it over the libc divide. that is the whole project: now do it in Termux, ticket 01 below.');
+  if (window.gsap && !reduced) gsap.fromTo('.ticket', { y: 18, opacity: 0 }, { y: 0, opacity: 1, duration: 0.6, stagger: 0.09, ease: 'power3.out', clearProps: 'transform' });
 }
-function judge() {
-  if (crate.position.x > -4.2) {
-    if (bridged) { busy = true; anim = { kind: 'walk', t: 0, from: crate.position.clone(), to: FAR.clone() }; }
-    else fall();
-  } else {
-    busy = true;
-    anim = { kind: 'walk', t: 0, from: crate.position.clone(), to: HOME.clone(), quiet: true };
-    say('still on the glibc bank. the river is the libc divide; the bridge is grun.');
-  }
+function resetCrate() {
+  failed = false;
+  crateBodyP.position.set(HOME.x, HOME.y + 0.4, 0);
+  crateBodyP.velocity.setZero(); crateBodyP.angularVelocity.setZero();
+  crateBodyP.quaternion.set(0, 0, 0, 1);
+  crateBodyP.wakeUp();
+  hint.textContent = 'drag the crate across';
 }
 
-/* dragging */
+/* dragging: pull the body with a spring, release keeps velocity, so throws work */
 const ray = new THREE.Raycaster();
 const dragPlane = new THREE.Plane(new THREE.Vector3(0, 0, 1), 0);
 const hit = new THREE.Vector3();
-let dragging = false, grabOffset = 0;
 function pointerX(e) {
   const r = canvas.getBoundingClientRect();
   const ndc = new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
@@ -618,54 +648,50 @@ function pointerX(e) {
   return ray.ray.intersectPlane(dragPlane, hit) ? hit.x : null;
 }
 canvas.addEventListener('pointerdown', e => {
-  if (busy || landed) return;
+  if (landed || failed) return;
   const x = pointerX(e);
-  if (x === null || Math.abs(x - crate.position.x) > 2.4) return;
-  dragging = true; grabOffset = crate.position.x - x;
+  if (x === null || Math.abs(x - crate.position.x) > 2.6) return;
+  dragging = true; dragTargetX = crate.position.x;
   canvas.setPointerCapture(e.pointerId);
+  crateBodyP.wakeUp();
   sfx.grab(); buzz(12);
-  hint.textContent = bridged ? 'across the bridge…' : 'careful, no bridge…';
+  hint.textContent = bridged ? 'across the bridge, or throw it…' : 'careful, no bridge…';
 });
 canvas.addEventListener('pointermove', e => {
   if (!dragging) return;
   const x = pointerX(e);
-  if (x === null) return;
-  crate.position.x = THREE.MathUtils.clamp(x + grabOffset, HOME.x, FAR.x);
-  crate.position.y = 1.06 + Math.sin(Math.min(1, Math.abs(crate.position.x) / 7.4) * Math.PI) * 0.12;
-  crate.rotation.z = -0.06;
+  if (x !== null) dragTargetX = THREE.MathUtils.clamp(x, HOME.x - 0.4, FAR.x + 0.4);
 });
-function endDrag() {
-  if (!dragging) return;
-  dragging = false; crate.rotation.z = 0;
-  judge();
-}
+function endDrag() { dragging = false; }
 canvas.addEventListener('pointerup', endDrag);
 canvas.addEventListener('pointercancel', endDrag);
 
 btnBridge.addEventListener('click', () => {
   if (bridged) return;
   bridged = true; planksLanded = 0;
+  world.addBody(bridgeBody);
   btnBridge.textContent = 'Bridge deployed: grun';
   btnBridge.disabled = true;
   buzz(20);
   if (!landed) {
     hint.textContent = 'drag the crate across';
-    say('bridge down. grun spans the libc divide. now drag the crate, or send it.');
+    say('bridge down. grun spans the libc divide. now drag the crate, throw it, or send it.');
   }
 });
 btnSend.addEventListener('click', () => {
-  if (busy || landed) return;
-  busy = true;
-  anim = bridged
-    ? { kind: 'walk', t: 0, from: crate.position.clone(), to: FAR.clone() }
-    : { kind: 'walk', t: 0, from: crate.position.clone(), to: new THREE.Vector3(0, 1.06, 0), thenFall: true };
+  if (landed || failed) return;
+  crateBodyP.wakeUp();
+  const dx = FAR.x - crateBodyP.position.x;
+  crateBodyP.velocity.set(Math.max(4.2, dx * 0.85), 3.4, 0);
+  crateBodyP.angularVelocity.set(0, 0, -1.6);
+  sfx.grab();
 });
 btnReset.addEventListener('click', () => {
-  bridged = false; landed = false; busy = false; anim = null;
+  bridged = false; landed = false;
+  if (world.bodies.includes(bridgeBody)) world.removeBody(bridgeBody);
   btnBridge.textContent = 'Deploy the grun bridge';
   btnBridge.disabled = false;
-  hint.textContent = 'drag the crate across';
-  crate.position.copy(HOME); crate.rotation.set(0, 0, 0);
+  resetCrate();
   say('drag the crate, or send it. mind the river.');
 });
 
@@ -713,37 +739,21 @@ function frame() {
   });
   bridge.children.forEach(c => { if (c.name === 'rail') c.scale.x = Math.max(0.001, bridgeT); });
 
-  if (anim) {
-    anim.t += dt / (anim.kind === 'fall' ? 0.62 : 1.15);
-    const k = Math.min(anim.t, 1);
-    if (anim.kind === 'walk') {
-      crate.position.lerpVectors(anim.from, anim.to, easeInOut(k));
-      crate.position.y = 1.06 + Math.abs(Math.sin(k * Math.PI * 5)) * 0.14;
-      crate.rotation.z = Math.sin(k * Math.PI * 5) * 0.05;
-      if (k >= 1) {
-        crate.rotation.z = 0; crate.position.y = 1.06;
-        const a = anim; anim = null;
-        if (a.thenFall) fall();
-        else if (a.quiet) busy = false;
-        else land();
-      }
-    } else {
-      crate.position.y = anim.from.y - k * k * 3.4;
-      crate.rotation.z = -k * 0.9;
-      crate.rotation.x = k * 0.5;
-      if (k >= 0.72 && splashT >= 1) burst(crate.position.x);
-      if (k >= 1) {
-        anim = null;
-        setTimeout(() => {
-          crate.position.copy(HOME); crate.rotation.set(0, 0, 0);
-          hint.textContent = 'drag the crate across';
-          busy = false;
-        }, 650);
-      }
-    }
-  } else if (!dragging && !landed && !reduced) {
-    crate.position.y = 1.06 + Math.sin(t * 1.8) * 0.045;
-    crate.rotation.y = Math.sin(t * 0.7) * 0.08;
+  /* physics step, then mirror the body onto the mesh */
+  if (dragging) {
+    const dx = dragTargetX - crateBodyP.position.x;
+    crateBodyP.velocity.x = THREE.MathUtils.clamp(dx * 9, -11, 11);
+    crateBodyP.velocity.y = THREE.MathUtils.clamp((1.35 - crateBodyP.position.y) * 7, -4, 5);
+    crateBodyP.velocity.z = -crateBodyP.position.z * 6;
+    crateBodyP.angularVelocity.scale(0.82, crateBodyP.angularVelocity);
+  }
+  world.step(1 / 60, dt, 3);
+  crate.position.copy(crateBodyP.position);
+  crate.quaternion.copy(crateBodyP.quaternion);
+
+  if (!landed && !failed) {
+    if (crate.position.y < -1.15 && Math.abs(crate.position.x) < 4.4) failInRiver();
+    else if (crate.position.x > 5.6 && crate.position.y > 0.4 && crateBodyP.velocity.length() < 2.6) land();
   }
 
   if (splashT < 1) {
@@ -790,6 +800,26 @@ frame();
       } else fallback();
     });
   });
+})();
+</script>
+
+<script>
+/* GSAP: entrance choreography and scroll reveals. Skipped for reduced motion. */
+(function () {
+  if (!window.gsap || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  gsap.from('header', { y: -16, opacity: 0, duration: 0.55, ease: 'power3.out' });
+  gsap.from('h1', { y: 26, opacity: 0, duration: 0.7, delay: 0.08, ease: 'power3.out' });
+  gsap.from('.lede', { y: 18, opacity: 0, duration: 0.65, delay: 0.2, ease: 'power3.out' });
+  gsap.from('.scene', { y: 30, opacity: 0, scale: 0.985, duration: 0.8, delay: 0.3, ease: 'power3.out', clearProps: 'transform' });
+  gsap.from('.controls > *', { y: 14, opacity: 0, duration: 0.5, delay: 0.5, stagger: 0.07, ease: 'power2.out', clearProps: 'transform' });
+  var io = new IntersectionObserver(function (entries) {
+    entries.forEach(function (en) {
+      if (!en.isIntersecting) return;
+      gsap.fromTo(en.target, { y: 26, opacity: 0 }, { y: 0, opacity: 1, duration: 0.65, ease: 'power3.out', clearProps: 'transform' });
+      io.unobserve(en.target);
+    });
+  }, { threshold: 0.12 });
+  document.querySelectorAll('section, .ticket, .sign-post').forEach(function (el) { io.observe(el); });
 })();
 </script>
 </body>
