@@ -3,1108 +3,608 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; img-src 'self' data:; font-src 'self' https://fonts.gstatic.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; script-src 'self' 'unsafe-inline'; connect-src 'none'; form-action 'none'; upgrade-insecure-requests">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; connect-src 'none'; form-action 'none'; upgrade-insecure-requests">
 <meta name="referrer" content="strict-origin-when-cross-origin">
-<title>Claude Code · Termux</title>
-<meta name="description" content="Run Claude Code natively on Android ARM64 — no Ubuntu, no emulator, no cloud VM.">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Oxanium:wght@300;400;600;700;800&family=JetBrains+Mono:wght@300;400;500;700&display=swap" rel="stylesheet">
-
+<title>Claude Code on Termux, native ARM64 for Android</title>
+<meta name="description" content="Run the official Claude Code linux-arm64 binary directly on Android with Termux and glibc-runner. No Ubuntu, no proot, no emulator, no root.">
 <style>
-/* ─── RESET + BASE ─────────────────────────────────────── */
+/* Design read: developer tool page for Termux users, in DamnSit's monochrome
+   stipple-planet language, dial ENERGY 2 / RHYTHM 3 / MOTION 2.
+   Reasons: black and white carry the settled planet identity; one terracotta
+   accent marks the single action that matters (install); mono type is used
+   only where the content is literally a terminal; the stipple disc is the
+   identity motif, not decoration. */
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
 :root {
-  --bg:       #060608;
-  --bg2:      #0d0d12;
-  --bg3:      #12121a;
-  --border:   rgba(255,255,255,0.07);
-  --green:    #00ff9d;
-  --cyan:     #00cfff;
-  --purple:   #9d6fff;
-  --red:      #ff4b6e;
-  --yellow:   #ffd95a;
-  --text:     #e8e8f0;
-  --muted:    #5a5a72;
-  --dim:      #2e2e3e;
-  --font-head: 'Oxanium', sans-serif;
-  --font-mono: 'JetBrains Mono', monospace;
-  --glow-g:   0 0 20px rgba(0,255,157,0.35);
-  --glow-c:   0 0 20px rgba(0,207,255,0.35);
+  --bg: #0a0a0b;
+  --panel: #111113;
+  --line: #26262a;
+  --text: #f2f2f0;
+  --muted: #a9a9b2;
+  --accent: #e08a63;
+  --accent-ink: #160b06;
+  --sans: ui-sans-serif, system-ui, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  --mono: ui-monospace, "SF Mono", "Cascadia Mono", Menlo, Consolas, monospace;
 }
 
 html { scroll-behavior: smooth; }
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}
 
 body {
   background: var(--bg);
   color: var(--text);
-  font-family: var(--font-mono);
-  font-size: 15px;
-  line-height: 1.7;
+  font-family: var(--sans);
+  font-size: 16px;
+  line-height: 1.6;
   overflow-x: hidden;
 }
 
-/* scrollbar */
-::-webkit-scrollbar { width: 4px; }
-::-webkit-scrollbar-track { background: var(--bg); }
-::-webkit-scrollbar-thumb { background: var(--dim); border-radius: 2px; }
-
-/* ─── CANVAS BG ────────────────────────────────────────── */
-#canvas-bg {
-  position: fixed; inset: 0;
-  z-index: 0; opacity: 0.18;
-  pointer-events: none;
+a, button { cursor: pointer; }
+a:focus-visible, button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
 }
+::selection { background: var(--accent); color: var(--accent-ink); }
 
-/* ─── NOISE OVERLAY ─────────────────────────────────────── */
-body::before {
-  content: '';
-  position: fixed; inset: 0; z-index: 1;
-  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='1'/%3E%3C/svg%3E");
-  opacity: 0.025;
-  pointer-events: none;
+.wrap { max-width: 1120px; margin: 0 auto; padding: 0 24px; }
+
+/* header */
+header {
+  position: sticky; top: 0; z-index: 10;
+  background: rgba(10,10,11,.92);
+  border-bottom: 1px solid var(--line);
 }
-
-/* ─── WRAPPER ────────────────────────────────────────────── */
-.wrap { max-width: 1060px; margin: 0 auto; padding: 0 28px; position: relative; z-index: 2; }
-
-/* ─── NAV ─────────────────────────────────────────────────── */
-nav {
-  position: fixed; top: 0; left: 0; right: 0; z-index: 100;
-  padding: 18px 32px;
+.header-in {
   display: flex; align-items: center; justify-content: space-between;
-  border-bottom: 1px solid transparent;
-  transition: border-color .3s, background .3s;
+  gap: 16px; min-height: 60px; flex-wrap: wrap; padding-top: 8px; padding-bottom: 8px;
 }
-nav.scrolled {
-  border-color: var(--border);
-  background: rgba(6,6,8,0.88);
-  backdrop-filter: blur(18px);
+.brand { font-family: var(--mono); font-size: 14px; color: var(--text); text-decoration: none; }
+.brand b { color: var(--accent); font-weight: 700; }
+nav { display: flex; gap: 4px; flex-wrap: wrap; }
+nav a {
+  color: var(--muted); text-decoration: none; font-size: 14px;
+  padding: 10px 12px; min-height: 44px; display: inline-flex; align-items: center;
 }
+nav a:hover { color: var(--text); }
+nav a.gh { color: var(--accent); font-weight: 600; }
 
-.nav-logo {
-  font-family: var(--font-head);
-  font-size: 15px; font-weight: 700;
-  letter-spacing: .08em;
-  color: var(--text);
-  display: flex; align-items: center; gap: 10px;
+/* hero */
+.hero { padding: 72px 0 56px; }
+.hero-grid {
+  display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, .85fr);
+  gap: 40px; align-items: center;
 }
-.nav-logo .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--green); box-shadow: var(--glow-g); animation: pulse 2s ease-in-out infinite; }
+.kicker { font-family: var(--mono); font-size: 13px; color: var(--muted); margin-bottom: 20px; }
+.kicker b { color: var(--text); font-weight: 600; }
+h1 {
+  font-size: clamp(44px, 7.2vw, 84px);
+  line-height: .98; letter-spacing: -.03em; font-weight: 800;
+}
+h1 .accent { color: var(--accent); }
+.lede { color: var(--muted); font-size: 18px; max-width: 34em; margin-top: 24px; }
+.lede strong { color: var(--text); font-weight: 600; }
 
-.nav-links { display: flex; align-items: center; gap: 6px; }
-.nav-links a {
-  font-size: 12px; font-weight: 500; letter-spacing: .06em;
-  color: var(--muted); text-decoration: none;
-  padding: 6px 14px; border-radius: 6px;
-  transition: color .2s, background .2s;
-}
-.nav-links a:hover { color: var(--text); background: var(--dim); }
-
-.nav-gh {
-  font-size: 12px; font-weight: 600; letter-spacing: .06em;
-  color: var(--bg); background: var(--green);
-  padding: 7px 18px; border-radius: 6px;
-  text-decoration: none;
-  transition: opacity .2s, box-shadow .2s;
-}
-.nav-gh:hover { opacity: .88; box-shadow: var(--glow-g); }
-
-/* ─── HERO ────────────────────────────────────────────────── */
-#hero {
-  min-height: 100vh;
-  display: flex; flex-direction: column; justify-content: center;
-  padding: 120px 0 80px;
-  position: relative; z-index: 2;
-}
-
-.hero-eyebrow {
-  display: flex; align-items: center; gap: 10px;
-  margin-bottom: 28px;
-}
-.hero-badge {
-  font-size: 11px; font-weight: 500; letter-spacing: .12em; text-transform: uppercase;
-  color: var(--green); border: 1px solid rgba(0,255,157,.25);
-  padding: 5px 14px; border-radius: 30px;
-  background: rgba(0,255,157,.06);
-}
-.hero-badge-sub {
-  font-size: 11px; color: var(--muted); letter-spacing: .06em;
-}
-
-.hero-title {
-  font-family: var(--font-head);
-  font-size: clamp(54px, 8vw, 96px);
-  font-weight: 800; line-height: .95;
-  letter-spacing: -.02em;
-  margin-bottom: 32px;
-}
-.hero-title .line1 { display: block; color: var(--text); }
-.hero-title .line2 {
-  display: block;
-  background: linear-gradient(135deg, var(--green) 0%, var(--cyan) 60%, var(--purple) 100%);
-  -webkit-background-clip: text; -webkit-text-fill-color: transparent;
-  background-clip: text;
-  filter: drop-shadow(0 0 30px rgba(0,255,157,.3));
-}
-
-.hero-sub {
-  font-size: 17px; color: var(--muted); line-height: 1.65;
-  max-width: 520px; margin-bottom: 44px;
-}
-.hero-sub strong { color: var(--text); font-weight: 500; }
-
-.hero-cta { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; margin-bottom: 72px; }
-
-.btn-primary {
-  font-family: var(--font-mono); font-size: 13px; font-weight: 600;
-  letter-spacing: .04em;
-  color: var(--bg); background: var(--green);
-  padding: 13px 26px; border-radius: 8px;
-  text-decoration: none; border: none; cursor: pointer;
-  transition: opacity .2s, transform .15s, box-shadow .2s;
-  display: inline-flex; align-items: center; gap: 8px;
-}
-.btn-primary:hover { opacity: .88; transform: translateY(-1px); box-shadow: 0 8px 28px rgba(0,255,157,.3); }
-
-.btn-ghost {
-  font-family: var(--font-mono); font-size: 13px; font-weight: 500;
-  letter-spacing: .04em;
+.planet-box { position: relative; }
+#planet { width: 100%; aspect-ratio: 1 / 1; display: block; }
+.orbit-toggle {
+  position: absolute; right: 0; bottom: 0;
+  font-family: var(--mono); font-size: 12px;
   color: var(--muted); background: transparent;
-  padding: 13px 26px; border-radius: 8px;
-  text-decoration: none; border: 1px solid var(--dim);
-  transition: color .2s, border-color .2s, background .2s;
-  display: inline-flex; align-items: center; gap: 8px;
+  border: 1px solid var(--line); border-radius: 4px;
+  padding: 8px 12px; min-height: 44px;
 }
-.btn-ghost:hover { color: var(--text); border-color: var(--border); background: var(--bg3); }
+.orbit-toggle:hover { color: var(--text); border-color: var(--muted); }
 
-/* hero terminal */
-.hero-terminal {
-  background: var(--bg2);
-  border: 1px solid var(--border);
-  border-radius: 12px;
-  overflow: hidden;
-  max-width: 640px;
-  box-shadow: 0 24px 64px rgba(0,0,0,.6), 0 0 0 1px rgba(255,255,255,.04);
+/* install command bar: the one action */
+.cmdbar {
+  margin-top: 48px;
+  display: flex; align-items: stretch; gap: 0;
+  border: 1px solid var(--line); background: var(--panel);
 }
-.terminal-bar {
-  background: var(--bg3);
-  padding: 12px 18px;
-  display: flex; align-items: center; gap: 7px;
-  border-bottom: 1px solid var(--border);
-}
-.tbar-dot { width: 11px; height: 11px; border-radius: 50%; }
-.tbar-dot.r { background: #ff5f57; }
-.tbar-dot.y { background: #febc2e; }
-.tbar-dot.g { background: #28c840; }
-.tbar-title { font-size: 12px; color: var(--muted); margin-left: auto; }
-.terminal-body { padding: 22px 24px; font-size: 13px; line-height: 1.8; }
-.t-prompt { color: var(--green); }
-.t-cmd { color: var(--text); }
-.t-comment { color: var(--muted); }
-.t-out-ok { color: var(--cyan); }
-.t-out-dim { color: var(--muted); }
-.t-cursor { display: inline-block; width: 8px; height: 14px; background: var(--green); animation: blink .9s step-end infinite; vertical-align: text-bottom; }
-
-/* hero stats */
-.hero-stats {
-  display: flex; gap: 40px; flex-wrap: wrap;
-}
-.stat { }
-.stat-num {
-  font-family: var(--font-head); font-size: 28px; font-weight: 700;
-  color: var(--green);
-}
-.stat-label { font-size: 11px; color: var(--muted); letter-spacing: .06em; margin-top: 2px; }
-
-/* ─── SECTION BASE ────────────────────────────────────────── */
-section { padding: 100px 0; position: relative; z-index: 2; }
-
-.section-label {
-  font-size: 11px; font-weight: 600; letter-spacing: .15em; text-transform: uppercase;
-  color: var(--green); margin-bottom: 16px;
-  display: flex; align-items: center; gap: 10px;
-}
-.section-label::before { content: ''; display: block; width: 28px; height: 1px; background: var(--green); }
-
-h2.section-title {
-  font-family: var(--font-head);
-  font-size: clamp(28px, 4vw, 44px);
-  font-weight: 700; line-height: 1.15;
-  letter-spacing: -.01em;
+.cmdbar code {
+  flex: 1; min-width: 0;
+  font-family: var(--mono); font-size: 14px; line-height: 1.5;
+  padding: 18px 20px; overflow-x: auto; white-space: nowrap;
   color: var(--text);
-  margin-bottom: 16px;
 }
-h2.section-title em { font-style: normal; color: var(--green); }
-
-.section-sub { font-size: 16px; color: var(--muted); max-width: 500px; margin-bottom: 56px; line-height: 1.65; }
-
-/* divider */
-.divider { width: 100%; height: 1px; background: var(--border); position: relative; z-index: 2; }
-
-/* ─── PROBLEM ─────────────────────────────────────────────── */
-#problem { background: transparent; }
-
-.problem-grid {
-  display: grid; grid-template-columns: repeat(3, 1fr); gap: 1px;
-  background: var(--border);
-  border: 1px solid var(--border);
-  border-radius: 14px; overflow: hidden;
-}
-
-.problem-card {
-  background: var(--bg2);
-  padding: 36px 32px;
-  transition: background .25s;
-  position: relative;
-}
-.problem-card:hover { background: var(--bg3); }
-.problem-card::before {
-  content: '';
-  position: absolute; top: 0; left: 0; right: 0; height: 2px;
-  background: linear-gradient(90deg, transparent, var(--red), transparent);
-  opacity: 0; transition: opacity .3s;
-}
-.problem-card:hover::before { opacity: 1; }
-
-.prob-num {
-  font-family: var(--font-head); font-size: 11px; font-weight: 700;
-  letter-spacing: .12em; color: var(--red);
-  margin-bottom: 20px;
-}
-.prob-icon { font-size: 28px; margin-bottom: 14px; }
-.prob-title {
-  font-family: var(--font-head); font-size: 17px; font-weight: 600;
-  color: var(--text); margin-bottom: 10px;
-}
-.prob-text { font-size: 13px; color: var(--muted); line-height: 1.7; }
-
-/* ─── SOLUTION ────────────────────────────────────────────── */
-#solution { }
-
-.solution-grid {
-  display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px;
-}
-
-.sol-card {
-  background: var(--bg2);
-  border: 1px solid var(--border);
-  border-radius: 14px; padding: 32px 28px;
-  position: relative; overflow: hidden;
-  transition: border-color .25s, transform .2s;
-}
-.sol-card:hover { border-color: rgba(0,255,157,.25); transform: translateY(-3px); }
-.sol-card::after {
-  content: '';
-  position: absolute; bottom: 0; left: 0; right: 0; height: 1px;
-  background: linear-gradient(90deg, transparent, var(--green), transparent);
-  opacity: 0; transition: opacity .3s;
-}
-.sol-card:hover::after { opacity: 1; }
-
-.sol-glyph {
-  width: 44px; height: 44px;
-  background: rgba(0,255,157,.08); border: 1px solid rgba(0,255,157,.15);
-  border-radius: 10px; display: flex; align-items: center; justify-content: center;
-  font-size: 20px; margin-bottom: 20px;
-}
-.sol-title {
-  font-family: var(--font-head); font-size: 17px; font-weight: 600;
-  color: var(--text); margin-bottom: 10px;
-}
-.sol-text { font-size: 13px; color: var(--muted); line-height: 1.7; }
-.sol-tag {
-  display: inline-block; margin-top: 16px;
-  font-size: 11px; color: var(--green); background: rgba(0,255,157,.07);
-  border: 1px solid rgba(0,255,157,.2);
-  padding: 3px 10px; border-radius: 20px;
-}
-
-/* ─── ARCHITECTURE ────────────────────────────────────────── */
-#arch { }
-
-.arch-diagram {
-  background: var(--bg2); border: 1px solid var(--border);
-  border-radius: 16px; padding: 48px 40px;
-  display: flex; align-items: center; justify-content: center;
-  gap: 0; flex-wrap: wrap;
-  position: relative; overflow: hidden;
-}
-.arch-diagram::before {
-  content: '';
-  position: absolute; inset: 0;
-  background: radial-gradient(ellipse at 50% 50%, rgba(0,255,157,.04) 0%, transparent 70%);
-  pointer-events: none;
-}
-
-.arch-node {
-  display: flex; flex-direction: column; align-items: center;
-  padding: 0 8px; position: relative; z-index: 1;
-  animation: fadeUp .6s ease both;
-}
-.arch-node:nth-child(1) { animation-delay: .1s; }
-.arch-node:nth-child(3) { animation-delay: .25s; }
-.arch-node:nth-child(5) { animation-delay: .4s; }
-.arch-node:nth-child(7) { animation-delay: .55s; }
-
-.arch-box {
-  background: var(--bg3);
-  border: 1px solid var(--border);
-  border-radius: 12px;
-  padding: 20px 28px; text-align: center;
-  min-width: 140px;
-  transition: border-color .25s, box-shadow .25s;
-}
-.arch-box:hover { border-color: rgba(0,255,157,.3); box-shadow: 0 0 24px rgba(0,255,157,.08); }
-
-.arch-box .ab-label {
-  font-family: var(--font-head); font-size: 15px; font-weight: 700;
-  color: var(--text); margin-bottom: 4px;
-}
-.arch-box .ab-sub {
-  font-size: 11px; color: var(--muted); letter-spacing: .04em;
-}
-.arch-box .ab-tech {
-  font-size: 10px; color: var(--green);
-  margin-top: 8px; font-weight: 500;
-}
-
-.arch-arrow {
-  display: flex; flex-direction: column; align-items: center; gap: 4px;
-  padding: 0 4px; z-index: 1;
-}
-.arch-arrow .arr-line {
-  width: 48px; height: 1px;
-  background: linear-gradient(90deg, var(--dim), var(--muted));
-  position: relative;
-}
-.arch-arrow .arr-line::after {
-  content: '▶'; font-size: 8px; color: var(--muted);
-  position: absolute; right: -5px; top: 50%; transform: translateY(-50%);
-}
-.arch-arrow .arr-label { font-size: 10px; color: var(--muted); letter-spacing: .04em; }
-
-.arch-foot {
-  width: 100%; text-align: center; margin-top: 32px;
-  font-size: 13px; color: var(--muted); z-index: 1;
-}
-.arch-foot strong { color: var(--text); }
-
-/* ─── INSTALL ─────────────────────────────────────────────── */
-#install { }
-
-.install-tabs {
-  display: flex; gap: 4px; margin-bottom: 24px;
-}
-.tab-btn {
-  font-family: var(--font-mono); font-size: 12px; font-weight: 500;
-  letter-spacing: .05em; color: var(--muted);
-  background: transparent; border: 1px solid var(--dim);
-  padding: 8px 18px; border-radius: 6px; cursor: pointer;
-  transition: all .2s;
-}
-.tab-btn.active { color: var(--bg); background: var(--green); border-color: var(--green); }
-.tab-btn:not(.active):hover { color: var(--text); border-color: var(--border); background: var(--bg3); }
-
-.install-panel { display: none; }
-.install-panel.active { display: block; }
-
-.install-block {
-  background: var(--bg2); border: 1px solid var(--border); border-radius: 12px;
-  overflow: hidden;
-}
-.ib-head {
-  background: var(--bg3); border-bottom: 1px solid var(--border);
-  padding: 12px 20px; display: flex; align-items: center; justify-content: space-between;
-}
-.ib-head-label { font-size: 12px; color: var(--muted); letter-spacing: .06em; }
+.cmdbar code .prompt { color: var(--accent); user-select: none; }
 .copy-btn {
-  font-family: var(--font-mono); font-size: 11px; font-weight: 500;
-  color: var(--muted); background: transparent; border: 1px solid var(--dim);
-  padding: 4px 12px; border-radius: 4px; cursor: pointer;
-  transition: all .2s; letter-spacing: .04em;
+  flex-shrink: 0;
+  font-family: var(--mono); font-size: 13px; font-weight: 700;
+  background: var(--accent); color: var(--accent-ink);
+  border: none; padding: 0 22px; min-height: 44px;
 }
-.copy-btn:hover { color: var(--green); border-color: rgba(0,255,157,.3); }
-.copy-btn.copied { color: var(--green); border-color: rgba(0,255,157,.4); }
+.copy-btn:hover { background: #eda07c; }
+.copy-btn:active { background: #cf764f; }
 
-.ib-body { padding: 22px 24px; }
-.ib-body code {
-  display: block; font-family: var(--font-mono); font-size: 13px;
-  color: var(--cyan); line-height: 1.8; word-break: break-all;
+.spec-row {
+  margin-top: 18px; font-family: var(--mono); font-size: 13px; color: var(--muted);
+  display: flex; flex-wrap: wrap; gap: 8px 28px;
 }
-.ib-body code .c-prompt { color: var(--green); user-select: none; }
-.ib-body code .c-cmd { color: var(--text); }
-.ib-body code .c-str { color: var(--cyan); }
-.ib-body code .c-flag { color: var(--purple); }
-.ib-body code .c-comment { color: var(--muted); }
+.spec-row span::before { content: "· "; color: var(--accent); }
+.spec-row span:first-child::before { content: ""; }
 
-.install-note {
-  margin-top: 14px; font-size: 12px; color: var(--muted); line-height: 1.6;
-  display: flex; align-items: flex-start; gap: 8px;
-}
-.install-note .note-icon { color: var(--yellow); flex-shrink: 0; margin-top: 1px; }
+/* sections */
+section { padding: 72px 0; border-top: 1px solid var(--line); }
+h2 { font-size: clamp(28px, 4vw, 40px); letter-spacing: -.02em; line-height: 1.1; font-weight: 800; }
+.section-lede { color: var(--muted); max-width: 38em; margin-top: 14px; }
 
-/* ─── COMPARISON ──────────────────────────────────────────── */
-#compare { }
+/* problem / fix rows: paired editorial lines, not cards */
+.pairs { margin-top: 44px; }
+.pair {
+  display: grid; grid-template-columns: 64px minmax(0,1fr) minmax(0,1fr);
+  gap: 24px; padding: 28px 0; border-top: 1px solid var(--line);
+}
+.pair:last-child { border-bottom: 1px solid var(--line); }
+.pair .num { font-family: var(--mono); font-size: 13px; color: var(--accent); padding-top: 4px; }
+.pair h3 { font-size: 17px; margin-bottom: 6px; }
+.pair p { color: var(--muted); font-size: 15px; }
+.pair code, .section-lede code, td code { font-family: var(--mono); font-size: .92em; color: var(--text); }
+.pair .fix h3::before { content: "fix: "; font-family: var(--mono); font-size: 13px; color: var(--accent); font-weight: 400; }
 
-.compare-table {
-  width: 100%; border-collapse: separate; border-spacing: 0;
-  background: var(--bg2); border: 1px solid var(--border);
-  border-radius: 14px; overflow: hidden;
+/* architecture chain */
+.chain {
+  margin-top: 44px; list-style: none;
+  display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 0;
+  border: 1px solid var(--line);
 }
-.compare-table th, .compare-table td {
-  padding: 16px 22px; text-align: left;
-  border-bottom: 1px solid var(--border);
-  font-size: 13px;
-}
-.compare-table th {
-  font-family: var(--font-head); font-size: 12px; font-weight: 600;
-  letter-spacing: .08em; text-transform: uppercase;
-  color: var(--muted); background: var(--bg3);
-}
-.compare-table th.hl {
-  color: var(--green);
-  background: rgba(0,255,157,.06);
-}
-.compare-table td { color: var(--muted); vertical-align: middle; }
-.compare-table td.hl {
-  color: var(--text); font-weight: 500;
-  background: rgba(0,255,157,.03);
-}
-.compare-table td.hl strong { color: var(--green); }
-.compare-table tr:last-child td { border-bottom: none; }
-.compare-table tr:hover td { background: rgba(255,255,255,.015); }
-.compare-table tr:hover td.hl { background: rgba(0,255,157,.05); }
-
-.badge-native {
-  display: inline-flex; align-items: center; gap: 5px;
-  font-size: 11px; color: var(--green); background: rgba(0,255,157,.08);
-  border: 1px solid rgba(0,255,157,.2); padding: 2px 9px; border-radius: 20px;
-}
-.badge-warn {
-  display: inline-flex; align-items: center; gap: 5px;
-  font-size: 11px; color: var(--yellow); background: rgba(255,217,90,.07);
-  border: 1px solid rgba(255,217,90,.2); padding: 2px 9px; border-radius: 20px;
-}
-.badge-slow {
-  display: inline-flex; align-items: center; gap: 5px;
-  font-size: 11px; color: var(--red); background: rgba(255,75,110,.07);
-  border: 1px solid rgba(255,75,110,.2); padding: 2px 9px; border-radius: 20px;
-}
-.icon-no { color: var(--red); }
-.icon-yes { color: var(--green); }
-
-/* ─── CTA ─────────────────────────────────────────────────── */
-#cta {
-  text-align: center; padding: 100px 0;
-}
-.cta-glow {
-  position: relative; display: inline-block;
-  margin-bottom: 36px;
-}
-.cta-glow-ring {
-  position: absolute; inset: -60px;
-  background: radial-gradient(ellipse, rgba(0,255,157,.12) 0%, transparent 70%);
-  pointer-events: none;
-}
-.cta-big {
-  font-family: var(--font-head); font-size: clamp(32px, 5vw, 52px);
-  font-weight: 800; line-height: 1.1; color: var(--text);
-  letter-spacing: -.02em; position: relative;
-}
-.cta-big .accent { color: var(--green); }
-
-.cta-sub { font-size: 16px; color: var(--muted); margin-bottom: 44px; }
-
-.cta-cmd {
-  display: inline-flex; align-items: center; gap: 14px;
-  background: var(--bg2); border: 1px solid var(--border);
-  border-radius: 10px; padding: 16px 22px;
-  margin-bottom: 48px;
-}
-.cta-cmd code { font-family: var(--font-mono); font-size: 13px; color: var(--cyan); }
-.cta-cmd .c-prompt { color: var(--green); user-select: none; }
-
-/* ─── FOOTER ──────────────────────────────────────────────── */
-footer {
-  border-top: 1px solid var(--border);
-  padding: 36px 0; position: relative; z-index: 2;
-}
-.footer-inner {
-  display: flex; align-items: center; justify-content: space-between;
-  flex-wrap: wrap; gap: 16px;
-}
-.footer-brand {
-  font-family: var(--font-head); font-size: 14px; font-weight: 700;
-  color: var(--muted);
-}
-.footer-links { display: flex; gap: 20px; }
-.footer-links a { font-size: 12px; color: var(--muted); text-decoration: none; transition: color .2s; }
-.footer-links a:hover { color: var(--green); }
-.footer-copy { font-size: 12px; color: var(--muted); }
-
-/* ─── ANIMATIONS ──────────────────────────────────────────── */
-@keyframes blink { 0%,100% { opacity: 1; } 50% { opacity: 0; } }
-@keyframes pulse { 0%,100% { opacity: 1; transform: scale(1); } 50% { opacity: .6; transform: scale(1.2); } }
-@keyframes fadeUp {
-  from { opacity: 0; transform: translateY(24px); }
-  to   { opacity: 1; transform: translateY(0); }
-}
-@keyframes scanline {
-  from { transform: translateY(-100%); }
-  to   { transform: translateY(100vh); }
-}
-@keyframes glitch1 {
-  0%   { clip-path: inset(10% 0 85% 0); transform: translateX(-3px); }
-  25%  { clip-path: inset(40% 0 50% 0); transform: translateX(3px); }
-  50%  { clip-path: inset(70% 0 20% 0); transform: translateX(-2px); }
-  75%  { clip-path: inset(20% 0 70% 0); transform: translateX(2px); }
-  100% { clip-path: inset(10% 0 85% 0); transform: translateX(-3px); }
+.chain li { padding: 24px; background: var(--panel); position: relative; }
+.chain li + li { border-left: 1px solid var(--line); }
+.chain .step { font-family: var(--mono); font-size: 12px; color: var(--muted); }
+.chain .name { font-family: var(--mono); font-size: 19px; font-weight: 700; margin: 8px 0 4px; word-break: break-word; }
+.chain .what { color: var(--muted); font-size: 14px; }
+.chain li:not(:last-child)::after {
+  content: "→"; position: absolute; right: -11px; top: 50%;
+  transform: translateY(-50%); z-index: 1;
+  background: var(--bg); color: var(--accent);
+  width: 22px; text-align: center; font-size: 15px;
 }
 
-/* scroll reveal */
-.reveal {
-  opacity: 0; transform: translateY(32px);
-  transition: opacity .7s ease, transform .7s ease;
+/* install tabs */
+.tabs { margin-top: 40px; display: flex; gap: 0; border: 1px solid var(--line); border-bottom: none; width: fit-content; max-width: 100%; flex-wrap: wrap; }
+.tab-btn {
+  font-family: var(--mono); font-size: 14px;
+  color: var(--muted); background: transparent; border: none;
+  padding: 12px 22px; min-height: 48px;
 }
-.reveal.visible { opacity: 1; transform: none; }
-.reveal-delay-1 { transition-delay: .1s; }
-.reveal-delay-2 { transition-delay: .2s; }
-.reveal-delay-3 { transition-delay: .3s; }
+.tab-btn + .tab-btn { border-left: 1px solid var(--line); }
+.tab-btn:hover { color: var(--text); }
+.tab-btn[aria-selected="true"] { color: var(--accent-ink); background: var(--accent); font-weight: 700; }
+.panel { border: 1px solid var(--line); background: var(--panel); }
+.panel[hidden] { display: none; }
+.panel .cmdbar { margin-top: 0; border: none; border-bottom: 1px solid var(--line); }
+.panel .cmdbar code { white-space: pre-wrap; word-break: break-all; }
+.panel .note { padding: 18px 20px; color: var(--muted); font-size: 15px; }
+.panel .note strong { color: var(--text); }
+.panel .note code { font-family: var(--mono); font-size: .92em; color: var(--text); }
 
-/* ─── RESPONSIVE ──────────────────────────────────────────── */
+.settings { margin-top: 32px; }
+.settings h3 { font-size: 17px; margin-bottom: 6px; }
+.settings p { color: var(--muted); font-size: 15px; max-width: 42em; }
+.settings .panel { margin-top: 16px; }
+.settings pre {
+  font-family: var(--mono); font-size: 13.5px; line-height: 1.7;
+  padding: 20px; overflow-x: auto; color: var(--text);
+}
+.settings .copy-row { border-top: 1px solid var(--line); display: flex; justify-content: flex-end; }
+.settings .copy-btn { min-height: 48px; }
+
+/* comparison */
+.table-scroll { margin-top: 40px; overflow-x: auto; border: 1px solid var(--line); }
+table { width: 100%; border-collapse: collapse; min-width: 640px; background: var(--panel); }
+th, td { text-align: left; padding: 15px 20px; font-size: 15px; border-bottom: 1px solid var(--line); }
+thead th { font-family: var(--mono); font-size: 13px; font-weight: 600; color: var(--muted); }
+thead th.hl, td.hl { color: var(--text); }
+thead th.hl { color: var(--accent); }
+td { color: var(--muted); }
+tbody tr:last-child td { border-bottom: none; }
+td.hl { font-weight: 600; background: rgba(224,138,99,.06); }
+
+/* closing */
+.closing h2 { font-size: clamp(34px, 5.4vw, 56px); }
+.closing .links { margin-top: 28px; display: flex; gap: 28px; flex-wrap: wrap; }
+.closing .links a { color: var(--accent); font-weight: 600; text-decoration: none; padding: 10px 0; min-height: 44px; display: inline-flex; align-items: center; }
+.closing .links a:hover { text-decoration: underline; }
+
+footer { border-top: 1px solid var(--line); padding: 32px 0 44px; }
+.footer-in {
+  display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap;
+  font-family: var(--mono); font-size: 13px; color: var(--muted);
+}
+footer a { color: var(--muted); text-decoration: none; padding: 8px 0; display: inline-block; }
+footer a:hover { color: var(--text); }
+.footer-links { display: flex; gap: 24px; flex-wrap: wrap; }
+
+.sr-only {
+  position: absolute; width: 1px; height: 1px; overflow: hidden;
+  clip: rect(0 0 0 0); white-space: nowrap;
+}
+
 @media (max-width: 820px) {
-  nav { padding: 14px 20px; }
-  .nav-links { display: none; }
-  .hero-title { font-size: clamp(40px, 10vw, 72px); }
-  .problem-grid { grid-template-columns: 1fr; }
-  .solution-grid { grid-template-columns: 1fr; }
-  .arch-diagram { padding: 28px 20px; }
-  .arch-arrow .arr-line { width: 28px; }
-  .arch-box { min-width: 100px; padding: 14px 16px; }
-  .compare-table th, .compare-table td { padding: 12px 14px; font-size: 12px; }
-  .hero-cta { flex-direction: column; align-items: flex-start; }
-  .footer-inner { flex-direction: column; align-items: flex-start; }
+  .hero { padding: 48px 0 44px; }
+  .hero-grid { grid-template-columns: 1fr; gap: 8px; }
+  .planet-box { max-width: 340px; margin: 12px auto 0; width: 100%; }
+  section { padding: 52px 0; }
+  .pair { grid-template-columns: 1fr; gap: 10px; }
+  .pair .num { padding-top: 0; }
+  .chain { grid-template-columns: 1fr; }
+  .chain li + li { border-left: none; border-top: 1px solid var(--line); }
+  .chain li:not(:last-child)::after {
+    right: auto; left: 24px; top: auto; bottom: -11px; transform: rotate(90deg);
+  }
+  .cmdbar code { font-size: 12.5px; padding: 16px; }
+  .copy-btn { padding: 0 16px; }
 }
 </style>
 </head>
 <body>
 
-<!-- Animated background canvas -->
-<canvas id="canvas-bg"></canvas>
-
-<!-- NAV -->
-<nav id="navbar">
-  <div class="nav-logo">
-    <span class="dot"></span>
-    CLAUDE / TERMUX
+<header>
+  <div class="wrap header-in">
+    <a class="brand" href="#top"><b>damnsit</b> / claude-code-termux</a>
+    <nav aria-label="Page">
+      <a href="#why">Why it works</a>
+      <a href="#how">How it runs</a>
+      <a href="#install">Install</a>
+      <a href="#compare">Compare</a>
+      <a class="gh" href="https://github.com/DamnSit/claude-code-termux" target="_blank" rel="noopener noreferrer">GitHub</a>
+    </nav>
   </div>
-  <div class="nav-links">
-    <a href="#problem">Problem</a>
-    <a href="#solution">Solution</a>
-    <a href="#arch">Architecture</a>
-    <a href="#install">Install</a>
-    <a href="#compare">Compare</a>
-  </div>
-  <a href="https://github.com/DamnSit/claude-code-termux" target="_blank" rel="noopener noreferrer" class="nav-gh">GitHub →</a>
-</nav>
+</header>
 
-<!-- HERO -->
-<section id="hero">
-  <div class="wrap">
-    <div class="hero-eyebrow">
-      <span class="hero-badge">Open Source · ARM64 · Android</span>
-      <span class="hero-badge-sub">Native binary. No emulator.</span>
-    </div>
+<main id="top">
 
-    <h1 class="hero-title">
-      <span class="line1">Claude Code</span>
-      <span class="line2">on Termux.</span>
-    </h1>
-
-    <p class="hero-sub">
-      Run <strong>Claude Code</strong> directly on Android ARM64 with Termux.
-      No Ubuntu, no proot distro, no cloud VM.
-      Choose shell, npm, or a Rust wrapper.
-    </p>
-
-    <div class="hero-cta">
-      <a href="#install" class="btn-primary">
-        <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path d="M12 2v14m0 0l-4-4m4 4l4-4M3 18h18"/></svg>
-        Install Now
-      </a>
-      <a href="https://github.com/DamnSit/claude-code-termux" target="_blank" rel="noopener noreferrer" class="btn-ghost">
-        <svg width="14" height="14" fill="currentColor" viewBox="0 0 24 24"><path d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"/></svg>
-        GitHub
-      </a>
-    </div>
-
-    <div class="hero-terminal reveal">
-      <div class="terminal-bar">
-        <div class="tbar-dot r"></div>
-        <div class="tbar-dot y"></div>
-        <div class="tbar-dot g"></div>
-        <span class="tbar-title">termux — bash</span>
-      </div>
-      <div class="terminal-body">
-        <div><span class="t-prompt">$ </span><span class="t-cmd" id="typed-cmd"></span></div>
-        <div id="install-output" style="display:none">
-          <div><span class="t-out-dim">  ▸ Updating packages...</span></div>
-          <div><span class="t-out-ok">  ✓ nodejs-lts installed</span></div>
-          <div><span class="t-out-ok">  ✓ glibc-runner ready</span></div>
-          <div><span class="t-out-ok">  ✓ @anthropic-ai/claude-code-linux-arm64</span></div>
-          <div><span class="t-out-ok">  ✓ Platform patch applied (android → linux)</span></div>
-          <div><span class="t-out-dim">  ▸ Enter API key: </span><span class="t-out-ok">••••••••••••••••••••••••</span></div>
-          <div style="margin-top:8px"><span class="t-out-ok">  ╔══════════════════════════════╗</span></div>
-          <div><span class="t-out-ok">  ║ ✅ Claude Code is ready!      ║</span></div>
-          <div><span class="t-out-ok">  ╚══════════════════════════════╝</span></div>
-          <div style="margin-top:8px"><span class="t-prompt">$ </span><span class="t-cmd">claude</span></div>
-          <div><span class="t-out-ok">  Claude Code v1.x.x (Native ARM64)</span></div>
-          <div><span class="t-prompt">› </span><span class="t-cursor"></span></div>
+  <div class="hero">
+    <div class="wrap">
+      <div class="hero-grid">
+        <div>
+          <p class="kicker"><b>claude-code-termux</b> · open source · android arm64</p>
+          <h1>Claude Code runs on your <span class="accent">phone.</span></h1>
+          <p class="lede">The official <strong>linux-arm64 binary</strong>, launched directly in Termux through glibc-runner. No Ubuntu install, no proot distro, no emulator, no root.</p>
         </div>
-        <div id="cursor-line"><span class="t-cursor" id="typing-cursor"></span></div>
-      </div>
-    </div>
-  </div>
-</section>
-
-<div class="divider"></div>
-
-<!-- PROBLEM -->
-<section id="problem">
-  <div class="wrap">
-    <div class="section-label reveal">Problem</div>
-    <h2 class="section-title reveal">Claude Code is not built<br><em>for Android.</em></h2>
-    <p class="section-sub reveal">A normal install fails because Android is not a standard glibc Linux environment.</p>
-
-    <div class="problem-grid">
-      <div class="problem-card reveal reveal-delay-1">
-        <div class="prob-num">01 / 03</div>
-        <div class="prob-icon">⚙️</div>
-        <div class="prob-title">Binary glibc vs Bionic</div>
-        <p class="prob-text">The official Anthropic binary is built for glibc Linux. Android uses Bionic libc, so the binary cannot be executed directly.</p>
-      </div>
-      <div class="problem-card reveal reveal-delay-2">
-        <div class="prob-num">02 / 03</div>
-        <div class="prob-icon">📁</div>
-        <div class="prob-title">Termux paths differ</div>
-        <p class="prob-text">Android and Termux use different filesystem paths and runtime behavior than a normal Linux distribution.</p>
-      </div>
-      <div class="problem-card reveal reveal-delay-3">
-        <div class="prob-num">03 / 03</div>
-        <div class="prob-icon">⏳</div>
-        <div class="prob-title">Old pins are fragile</div>
-        <p class="prob-text">Pinning old JavaScript-only versions avoids the native binary problem, but it leaves users behind official Claude Code releases.</p>
-      </div>
-    </div>
-  </div>
-</section>
-
-<div class="divider"></div>
-
-<!-- SOLUTION -->
-<section id="solution">
-  <div class="wrap">
-    <div class="section-label reveal">Solution</div>
-    <h2 class="section-title reveal">Native binary +<br><em>glibc-runner.</em></h2>
-    <p class="section-sub reveal">This project combines the official Linux ARM64 binary with Termux-specific launchers.</p>
-
-    <div class="solution-grid">
-      <div class="sol-card reveal reveal-delay-1">
-        <div class="sol-glyph">⚡</div>
-        <div class="sol-title">glibc-runner</div>
-        <p class="sol-text">Run the official glibc binary on Android through <code>grun</code>, without a full Linux container, proot distro, or Ubuntu install.</p>
-        <span class="sol-tag">grun · Termux pkg</span>
-      </div>
-      <div class="sol-card reveal reveal-delay-2">
-        <div class="sol-glyph">🔧</div>
-        <div class="sol-title">Platform Patch</div>
-        <p class="sol-text">The npm wrapper detects Android, installs the Linux ARM64 native package with the right flags, and launches it through <code>grun</code>.</p>
-        <span class="sol-tag">npm · grun · android</span>
-      </div>
-      <div class="sol-card reveal reveal-delay-3">
-        <div class="sol-glyph">🚀</div>
-        <div class="sol-title">Latest Version</div>
-        <p class="sol-text">Use the latest official ARM64 binary from <code>@anthropic-ai/claude-code-linux-arm64</code>, with update support from the wrapper.</p>
-        <span class="sol-tag">npm latest · ARM64</span>
-      </div>
-    </div>
-  </div>
-</section>
-
-<div class="divider"></div>
-
-<!-- ARCHITECTURE -->
-<section id="arch">
-  <div class="wrap">
-    <div class="section-label reveal">Architecture</div>
-    <h2 class="section-title reveal">How it <em>runs.</em></h2>
-    <p class="section-sub reveal">The launcher stays small: Termux calls <code>grun</code>, and <code>grun</code> starts the official Linux ARM64 binary.</p>
-
-    <div class="arch-diagram reveal">
-      <div class="arch-node">
-        <div class="arch-box">
-          <div class="ab-label">claude</div>
-          <div class="ab-sub">Launcher</div>
-          <div class="ab-tech">shell/npm/rust</div>
+        <div class="planet-box">
+          <canvas id="planet" width="640" height="640" role="img" aria-label="A stippled planet with a belt of asteroids orbiting it, drawn in white dots on black."></canvas>
+          <button class="orbit-toggle" id="orbit-toggle" type="button" aria-pressed="false">pause orbit</button>
         </div>
       </div>
-      <div class="arch-arrow">
-        <div class="arr-line"></div>
-        <div class="arr-label">calls</div>
+
+      <div class="cmdbar">
+        <code><span class="prompt">$ </span>curl -fsSL https://raw.githubusercontent.com/DamnSit/claude-code-termux/main/install-secure.sh | bash</code>
+        <button class="copy-btn" type="button" data-copy="curl -fsSL https://raw.githubusercontent.com/DamnSit/claude-code-termux/main/install-secure.sh | bash">Copy</button>
       </div>
-      <div class="arch-node">
-        <div class="arch-box">
-          <div class="ab-label">grun</div>
-          <div class="ab-sub">glibc-runner</div>
-          <div class="ab-tech">Bionic bridge</div>
-        </div>
-      </div>
-      <div class="arch-arrow">
-        <div class="arr-line"></div>
-        <div class="arr-label">loads</div>
-      </div>
-      <div class="arch-node">
-        <div class="arch-box">
-          <div class="ab-label">linux-arm64</div>
-          <div class="ab-sub">Official binary</div>
-          <div class="ab-tech">Anthropic NPM</div>
-        </div>
-      </div>
-      <div class="arch-arrow">
-        <div class="arr-line"></div>
-        <div class="arr-label">calls</div>
-      </div>
-      <div class="arch-node">
-        <div class="arch-box">
-          <div class="ab-label">API</div>
-          <div class="ab-sub">Anthropic</div>
-          <div class="ab-tech">official API</div>
-        </div>
-      </div>
-      <p class="arch-foot">
-        <strong>Native ARM64.</strong> No VM and no Linux container. The official binary runs through the Termux glibc bridge.
+      <p class="spec-row" aria-label="Requirements">
+        <span>Android ARM64</span><span>Termux</span><span>no root</span><span>no Ubuntu</span><span>no emulator</span>
       </p>
     </div>
   </div>
-</section>
 
-<div class="divider"></div>
+  <section id="why">
+    <div class="wrap">
+      <h2>Why a normal install fails, and what this does instead</h2>
+      <p class="section-lede">Android is not a standard glibc Linux environment, so the official binary refuses to start. Each blocker below has a specific answer in this project.</p>
 
-<!-- INSTALL -->
-<section id="install">
-  <div class="wrap">
-    <div class="section-label reveal">Install</div>
-    <h2 class="section-title reveal">Choose an <em>install method.</em></h2>
-    <p class="section-sub reveal">Shell is best for beginners. NPM is best for npm-managed updates. Rust is for developers who want a compiled launcher.</p>
-
-    <div class="reveal">
-      <div class="install-tabs">
-        <button class="tab-btn active" onclick="switchTab('shell', this)">Shell</button>
-        <button class="tab-btn" onclick="switchTab('npm', this)">NPM</button>
-        <button class="tab-btn" onclick="switchTab('rust', this)">Rust</button>
-      </div>
-
-      <!-- Shell -->
-      <div class="install-panel active" id="panel-shell">
-        <div class="install-block">
-          <div class="ib-head">
-            <span class="ib-head-label">bash · termux</span>
-            <button class="copy-btn" onclick="copyCmd(this, 'curl -fsSL https://raw.githubusercontent.com/DamnSit/claude-code-termux/main/install-secure.sh | bash')">Copy</button>
+      <div class="pairs">
+        <div class="pair">
+          <div class="num">01</div>
+          <div>
+            <h3>glibc binary, Bionic system</h3>
+            <p>Anthropic ships Claude Code for glibc Linux. Android uses Bionic libc, so the binary cannot execute directly.</p>
           </div>
-          <div class="ib-body">
-            <code>
-              <span class="c-prompt">$ </span><span class="c-cmd">curl <span class="c-flag">-fsSL</span> <span class="c-str">https://raw.githubusercontent.com/DamnSit/claude-code-termux/main/install-secure.sh</span> | bash</span>
-            </code>
+          <div class="fix">
+            <h3>glibc-runner</h3>
+            <p>The launcher starts the official binary through <code>grun</code>, the Termux glibc bridge. No container, no proot, no Ubuntu.</p>
           </div>
         </div>
-        <div class="install-note">
-          <span class="note-icon">ℹ</span>
-          <span>Recommended for beginners. Verifies checksums, installs Termux dependencies, downloads the native ARM64 binary, and creates the <code>claude</code> launcher.</span>
-        </div>
-      </div>
-
-      <!-- NPM -->
-      <div class="install-panel" id="panel-npm">
-        <div class="install-block">
-          <div class="ib-head">
-            <span class="ib-head-label">npm · termux</span>
-            <button class="copy-btn" onclick="copyCmd(this, 'pkg update && pkg install nodejs-lts && npm install -g @xurxuo/claude-code-termux@latest')">Copy</button>
+        <div class="pair">
+          <div class="num">02</div>
+          <div>
+            <h3>Termux paths differ</h3>
+            <p>Android and Termux use different filesystem paths and runtime behavior than a normal Linux distribution, so installers guess wrong.</p>
           </div>
-          <div class="ib-body">
-            <code>
-              <span class="c-prompt">$ </span><span class="c-cmd">pkg update && pkg install <span class="c-str">nodejs-lts</span></span><br>
-              <span class="c-prompt">$ </span><span class="c-cmd">npm install <span class="c-flag">-g</span> <span class="c-str">@xurxuo/claude-code-termux@latest</span></span>
-            </code>
+          <div class="fix">
+            <h3>platform patch</h3>
+            <p>The wrapper detects Android, installs the linux-arm64 package with the right flags, and launches it through <code>grun</code>.</p>
           </div>
         </div>
-        <div class="install-note">
-          <span class="note-icon">ℹ</span>
-          <span>Installs the npm-managed wrapper. It updates the official native package and launches it through <code>grun</code> on Android.</span>
-        </div>
-      </div>
-
-      <!-- Rust -->
-      <div class="install-panel" id="panel-rust">
-        <div class="install-block">
-          <div class="ib-head">
-            <span class="ib-head-label">cargo · termux</span>
-            <button class="copy-btn" onclick="copyCmd(this, 'pkg update && pkg install git rust && git clone https://github.com/DamnSit/claude-code-termux.git && cd claude-code-termux/rust-wrapper && cargo build --release')">Copy</button>
+        <div class="pair">
+          <div class="num">03</div>
+          <div>
+            <h3>Old pins go stale</h3>
+            <p>Pinning an old JavaScript-only version dodges the native binary problem, then leaves you behind every official release.</p>
           </div>
-          <div class="ib-body">
-            <code>
-              <span class="c-prompt">$ </span><span class="c-cmd">pkg update && pkg install <span class="c-str">git rust</span></span><br>
-              <span class="c-prompt">$ </span><span class="c-cmd">git clone <span class="c-str">https://github.com/DamnSit/claude-code-termux.git</span></span><br>
-              <span class="c-prompt">$ </span><span class="c-cmd">cd claude-code-termux/rust-wrapper && cargo build <span class="c-flag">--release</span></span>
-            </code>
+          <div class="fix">
+            <h3>latest official binary</h3>
+            <p>You run <code>@anthropic-ai/claude-code-linux-arm64</code> at its latest version, with update support from the wrapper.</p>
           </div>
-        </div>
-        <div class="install-note">
-          <span class="note-icon">ℹ</span>
-          <span>For developers. Copy <code>target/release/claude-termux</code> to <code>$PREFIX/bin/claude</code> after the build finishes.</span>
         </div>
       </div>
     </div>
+  </section>
 
-    <!-- Custom endpoint note -->
-    <div class="install-block reveal" style="margin-top:32px">
-      <div class="ib-head">
-        <span class="ib-head-label">~/.claude/settings.json — optional environment</span>
-        <button class="copy-btn" onclick="copyCmd(this, JSON.stringify({env:{ANTHROPIC_BASE_URL:'https://opencode.ai/zen',ANTHROPIC_MODEL:'claude-sonnet-4-5',ANTHROPIC_API_KEY:'sk-ant-...'}},null,2))">Copy</button>
+  <section id="how">
+    <div class="wrap">
+      <h2>How it runs</h2>
+      <p class="section-lede">The launcher stays small. Termux calls <code>grun</code>, and <code>grun</code> starts the official binary.</p>
+
+      <ol class="chain">
+        <li>
+          <div class="step">step 1</div>
+          <div class="name">claude</div>
+          <p class="what">Launcher, written in shell, npm, or Rust depending on how you installed.</p>
+        </li>
+        <li>
+          <div class="step">step 2</div>
+          <div class="name">grun</div>
+          <p class="what">glibc-runner, the bridge between Bionic Android and glibc binaries.</p>
+        </li>
+        <li>
+          <div class="step">step 3</div>
+          <div class="name">linux-arm64</div>
+          <p class="what">The official Anthropic binary, unmodified, from their npm package.</p>
+        </li>
+        <li>
+          <div class="step">step 4</div>
+          <div class="name">API</div>
+          <p class="what">Anthropic's API, or your own endpoint if you configure one.</p>
+        </li>
+      </ol>
+    </div>
+  </section>
+
+  <section id="install">
+    <div class="wrap">
+      <h2>Install</h2>
+      <p class="section-lede">Shell is the shortest path. npm keeps updates managed. Rust gives you a compiled launcher.</p>
+
+      <div class="tabs" role="tablist" aria-label="Install method">
+        <button class="tab-btn" role="tab" id="tab-shell" aria-selected="true" aria-controls="panel-shell" type="button">shell</button>
+        <button class="tab-btn" role="tab" id="tab-npm" aria-selected="false" aria-controls="panel-npm" type="button" tabindex="-1">npm</button>
+        <button class="tab-btn" role="tab" id="tab-rust" aria-selected="false" aria-controls="panel-rust" type="button" tabindex="-1">rust</button>
       </div>
-      <div class="ib-body">
-        <code>
-          {<br>
-          &nbsp;&nbsp;<span class="c-str">"env"</span>: {<br>
-          &nbsp;&nbsp;&nbsp;&nbsp;<span class="c-str">"ANTHROPIC_BASE_URL"</span>: <span class="c-flag">"https://opencode.ai/zen"</span>,<br>
-          &nbsp;&nbsp;&nbsp;&nbsp;<span class="c-str">"ANTHROPIC_MODEL"</span>: <span class="c-flag">"claude-sonnet-4-5"</span>,<br>
-          &nbsp;&nbsp;&nbsp;&nbsp;<span class="c-str">"ANTHROPIC_API_KEY"</span>: <span class="c-flag">"sk-ant-..."</span><br>
-          &nbsp;&nbsp;},<br>
-          &nbsp;&nbsp;<span class="c-str">"autoUpdatesChannel"</span>: <span class="c-flag">"latest"</span><br>
-          }
-        </code>
+
+      <div class="panel" role="tabpanel" id="panel-shell" aria-labelledby="tab-shell">
+        <div class="cmdbar">
+          <code><span class="prompt">$ </span>curl -fsSL https://raw.githubusercontent.com/DamnSit/claude-code-termux/main/install-secure.sh | bash</code>
+          <button class="copy-btn" type="button" data-copy="curl -fsSL https://raw.githubusercontent.com/DamnSit/claude-code-termux/main/install-secure.sh | bash">Copy</button>
+        </div>
+        <p class="note"><strong>Recommended for beginners.</strong> Verifies checksums, installs Termux dependencies, downloads the native ARM64 binary, and creates the <code>claude</code> launcher.</p>
+      </div>
+
+      <div class="panel" role="tabpanel" id="panel-npm" aria-labelledby="tab-npm" hidden>
+        <div class="cmdbar">
+          <code><span class="prompt">$ </span>pkg update &amp;&amp; pkg install nodejs-lts
+<span class="prompt">$ </span>npm install -g @xurxuo/claude-code-termux@latest</code>
+          <button class="copy-btn" type="button" data-copy="pkg update && pkg install nodejs-lts && npm install -g @xurxuo/claude-code-termux@latest">Copy</button>
+        </div>
+        <p class="note">Installs the npm-managed wrapper. It updates the official native package and launches it through <code>grun</code> on Android.</p>
+      </div>
+
+      <div class="panel" role="tabpanel" id="panel-rust" aria-labelledby="tab-rust" hidden>
+        <div class="cmdbar">
+          <code><span class="prompt">$ </span>pkg update &amp;&amp; pkg install git rust
+<span class="prompt">$ </span>git clone https://github.com/DamnSit/claude-code-termux.git
+<span class="prompt">$ </span>cd claude-code-termux/rust-wrapper &amp;&amp; cargo build --release</code>
+          <button class="copy-btn" type="button" data-copy="pkg update && pkg install git rust && git clone https://github.com/DamnSit/claude-code-termux.git && cd claude-code-termux/rust-wrapper && cargo build --release">Copy</button>
+        </div>
+        <p class="note">For developers. Copy <code>target/release/claude-termux</code> to <code>$PREFIX/bin/claude</code> after the build finishes.</p>
+      </div>
+
+      <div class="settings">
+        <h3>Custom endpoint, optional</h3>
+        <p>Point Claude Code at another provider by setting environment values in <code>~/.claude/settings.json</code>. Replace the key with your own.</p>
+        <div class="panel">
+          <pre>{
+  "env": {
+    "ANTHROPIC_BASE_URL": "https://opencode.ai/zen",
+    "ANTHROPIC_MODEL": "claude-sonnet-4-5",
+    "ANTHROPIC_API_KEY": "sk-ant-..."
+  },
+  "autoUpdatesChannel": "latest"
+}</pre>
+          <div class="copy-row">
+            <button class="copy-btn" type="button" data-copy='{"env":{"ANTHROPIC_BASE_URL":"https://opencode.ai/zen","ANTHROPIC_MODEL":"claude-sonnet-4-5","ANTHROPIC_API_KEY":"sk-ant-..."},"autoUpdatesChannel":"latest"}'>Copy JSON</button>
+          </div>
+        </div>
       </div>
     </div>
-  </div>
-</section>
+  </section>
 
-<div class="divider"></div>
+  <section id="compare">
+    <div class="wrap">
+      <h2>Against the other ways people do this</h2>
+      <p class="section-lede">Two common workarounds: pinning an old JavaScript version, or running a full proot Ubuntu. Both cost you something this project does not.</p>
 
-<!-- COMPARISON -->
-<section id="compare">
-  <div class="wrap">
-    <div class="section-label reveal">Comparison</div>
-    <h2 class="section-title reveal">Compared with <em>other setups.</em></h2>
-    <p class="section-sub reveal">Why this is different from old pinned installs or a full proot Ubuntu environment.</p>
-
-    <div class="reveal" style="overflow-x:auto">
-      <table class="compare-table">
-        <thead>
-          <tr>
-            <th>Aspect</th>
-            <th class="hl">This project ✦</th>
-            <th>Pin v2.1.112</th>
-            <th>proot Ubuntu</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr>
-            <td>Binary</td>
-            <td class="hl"><span class="badge-native">🔥 Native ARM64</span></td>
-            <td>JS (cli.js via node)</td>
-            <td>x86_64 emulated</td>
-          </tr>
-          <tr>
-            <td>Version</td>
-            <td class="hl"><strong>Latest</strong></td>
-            <td>Frozen old version</td>
-            <td>Latest</td>
-          </tr>
-          <tr>
-            <td>Performance</td>
-            <td class="hl"><span class="badge-native">🔥 Native</span></td>
-            <td><span class="badge-warn">⚠ Node.js</span></td>
-            <td><span class="badge-slow">🐢 Emulated/containerized</span></td>
-          </tr>
-          <tr>
-            <td>Needs Ubuntu</td>
-            <td class="hl"><span class="icon-no">✗</span> No</td>
-            <td><span class="icon-no">✗</span> No</td>
-            <td><span class="icon-yes">✓</span> Yes</td>
-          </tr>
-          <tr>
-            <td>Setup</td>
-            <td class="hl"><strong>1 command</strong></td>
-            <td>Manual multi-step</td>
-            <td>Large manual setup (1GB+)</td>
-          </tr>
-          <tr>
-            <td>Custom endpoint</td>
-            <td class="hl"><span class="icon-yes">✓</span> Built-in</td>
-            <td><span class="icon-no">✗</span> —</td>
-            <td>Manual</td>
-          </tr>
-          <tr>
-            <td>Startup time</td>
-            <td class="hl"><strong>Fast (native)</strong></td>
-            <td>Slow (Node init)</td>
-            <td>Very slow (proot)</td>
-          </tr>
-        </tbody>
-      </table>
+      <div class="table-scroll">
+        <table>
+          <thead>
+            <tr><th scope="col">Aspect</th><th scope="col" class="hl">This project</th><th scope="col">Pin v2.1.112</th><th scope="col">proot Ubuntu</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>Binary</td><td class="hl">Native ARM64</td><td>JS, cli.js via node</td><td>x86_64 emulated</td></tr>
+            <tr><td>Version</td><td class="hl">Latest</td><td>Frozen old version</td><td>Latest</td></tr>
+            <tr><td>Performance</td><td class="hl">Native</td><td>Node.js</td><td>Emulated, containerized</td></tr>
+            <tr><td>Needs Ubuntu</td><td class="hl">No</td><td>No</td><td>Yes</td></tr>
+            <tr><td>Setup</td><td class="hl">1 command</td><td>Manual, multi-step</td><td>Large manual setup, 1GB+</td></tr>
+            <tr><td>Custom endpoint</td><td class="hl">Built in</td><td>Not available</td><td>Manual</td></tr>
+            <tr><td>Startup</td><td class="hl">Fast, native</td><td>Slow, Node init</td><td>Very slow, proot</td></tr>
+          </tbody>
+        </table>
+      </div>
     </div>
-  </div>
-</section>
+  </section>
 
-<div class="divider"></div>
-
-<!-- CTA -->
-<section id="cta">
-  <div class="wrap">
-    <div class="cta-glow">
-      <div class="cta-glow-ring"></div>
-      <h2 class="cta-big reveal">
-        Start on Android.<br>
-        <span class="accent">One command.</span>
-      </h2>
-    </div>
-    <p class="cta-sub reveal">Android ARM64 · No root · No emulator · No Ubuntu</p>
-
-    <div class="cta-cmd reveal">
-      <code><span class="c-prompt">$ </span>curl -fsSL https://raw.githubusercontent.com/DamnSit/claude-code-termux/main/install-secure.sh | bash</code>
-      <button class="copy-btn" onclick="copyCmd(this, 'curl -fsSL https://raw.githubusercontent.com/DamnSit/claude-code-termux/main/install-secure.sh | bash')" style="flex-shrink:0">Copy</button>
-    </div>
-
-    <div style="display:flex;gap:16px;justify-content:center;flex-wrap:wrap;" class="reveal">
-      <a href="https://github.com/DamnSit/claude-code-termux" target="_blank" rel="noopener noreferrer" class="btn-primary">
-        <svg width="14" height="14" fill="currentColor" viewBox="0 0 24 24"><path d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"/></svg>
-        View on GitHub
-      </a>
-      <a href="https://github.com/DamnSit/claude-code-termux/blob/main/TROUBLESHOOTING.md" target="_blank" rel="noopener noreferrer" class="btn-ghost">
-        Troubleshooting →
-      </a>
-    </div>
-  </div>
-</section>
-
-<!-- FOOTER -->
-<footer>
-  <div class="wrap">
-    <div class="footer-inner">
-      <div class="footer-brand">CLAUDE · TERMUX</div>
-      <div class="footer-links">
-        <a href="https://github.com/DamnSit/claude-code-termux" target="_blank" rel="noopener noreferrer">GitHub</a>
+  <section class="closing">
+    <div class="wrap">
+      <h2>One command.<br>Then <span style="color:var(--accent)">claude</span> in Termux.</h2>
+      <div class="cmdbar">
+        <code><span class="prompt">$ </span>curl -fsSL https://raw.githubusercontent.com/DamnSit/claude-code-termux/main/install-secure.sh | bash</code>
+        <button class="copy-btn" type="button" data-copy="curl -fsSL https://raw.githubusercontent.com/DamnSit/claude-code-termux/main/install-secure.sh | bash">Copy</button>
+      </div>
+      <div class="links">
+        <a href="https://github.com/DamnSit/claude-code-termux" target="_blank" rel="noopener noreferrer">Source on GitHub</a>
         <a href="https://github.com/DamnSit/claude-code-termux/blob/main/TROUBLESHOOTING.md" target="_blank" rel="noopener noreferrer">Troubleshooting</a>
-        <a href="https://console.anthropic.com/settings/keys" target="_blank" rel="noopener noreferrer">API Keys</a>
+        <a href="https://console.anthropic.com/settings/keys" target="_blank" rel="noopener noreferrer">Get an API key</a>
       </div>
-      <div class="footer-copy">Open Source · MIT · ARM64 Android</div>
     </div>
+  </section>
+
+</main>
+
+<footer>
+  <div class="wrap footer-in">
+    <span>damnsit / claude-code-termux</span>
+    <span class="footer-links">
+      <a href="https://github.com/DamnSit/claude-code-termux" target="_blank" rel="noopener noreferrer">GitHub</a>
+      <a href="https://www.npmjs.com/package/@xurxuo/claude-code-termux" target="_blank" rel="noopener noreferrer">npm</a>
+      <a href="https://github.com/DamnSit/claude-code-termux/blob/main/TROUBLESHOOTING.md" target="_blank" rel="noopener noreferrer">Troubleshooting</a>
+    </span>
+    <span>open source · MIT · ARM64 Android</span>
   </div>
 </footer>
 
-<script>
-/* ─── CANVAS RAIN ─────────────────────────────────────────── */
-(function() {
-  const canvas = document.getElementById('canvas-bg');
-  const ctx = canvas.getContext('2d');
-  let W, H, cols, drops;
-  const chars = '01アイウエオカキクケコサシスセソ{}[]<>/\\|'.split('');
+<p class="sr-only" role="status" id="copy-status"></p>
 
-  function resize() {
-    W = canvas.width  = window.innerWidth;
-    H = canvas.height = window.innerHeight;
-    cols = Math.floor(W / 22);
-    drops = Array(cols).fill(0).map(() => Math.random() * -H);
+<script>
+/* Stipple planet: the disc stays still, the belt orbits.
+   Inner asteroids move faster than outer ones, as they should. */
+(function () {
+  var canvas = document.getElementById('planet');
+  var ctx = canvas.getContext('2d');
+  var toggle = document.getElementById('orbit-toggle');
+  var W = canvas.width, H = canvas.height;
+  var cx = W / 2, cy = H / 2, R = W * 0.30;
+
+  /* deterministic pseudo-random so the planet looks the same every load */
+  var seed = 1337;
+  function rand() { seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648; }
+
+  var disc = [];
+  for (var i = 0; i < 5200; i++) {
+    var a = rand() * Math.PI * 2;
+    var r = Math.sqrt(rand()) * R;
+    var x = cx + Math.cos(a) * r, y = cy + Math.sin(a) * r;
+    /* light falls from the upper left: denser, brighter dots there */
+    var light = 0.5 + ((cx - x) + (cy - y)) / (2.6 * R);
+    if (rand() > light) continue;
+    disc.push({ x: x, y: y, s: 0.7 + rand() * 1.5, o: 0.25 + light * 0.75 });
   }
 
-  function draw() {
-    ctx.fillStyle = 'rgba(6,6,8,0.08)';
-    ctx.fillRect(0, 0, W, H);
-    ctx.font = '13px JetBrains Mono, monospace';
-
-    drops.forEach((y, i) => {
-      const char = chars[Math.floor(Math.random() * chars.length)];
-      const x = i * 22;
-      const bright = y > 0 && y < H * .15;
-      ctx.fillStyle = bright ? 'rgba(0,255,157,0.9)' : 'rgba(0,255,157,0.25)';
-      ctx.fillText(char, x, y);
-      drops[i] += 18;
-      if (drops[i] > H + 50) drops[i] = Math.random() * -200;
+  var belt = [];
+  for (var j = 0; j < 420; j++) {
+    var orbit = 1.25 + rand() * 0.55;          /* in units of R */
+    belt.push({
+      orbit: orbit,
+      angle: rand() * Math.PI * 2,
+      speed: 0.55 / Math.pow(orbit, 1.5),      /* Kepler-ish: inner is faster */
+      s: 0.6 + rand() * 1.8,
+      o: 0.3 + rand() * 0.7
     });
   }
+  var tilt = -0.32; /* belt plane tilt, radians */
 
-  resize();
-  window.addEventListener('resize', resize);
-  setInterval(draw, 60);
-})();
+  function draw(t) {
+    ctx.clearRect(0, 0, W, H);
 
-/* ─── NAVBAR SCROLL ──────────────────────────────────────── */
-window.addEventListener('scroll', () => {
-  document.getElementById('navbar').classList.toggle('scrolled', window.scrollY > 40);
-});
-
-/* ─── TYPING ANIMATION ───────────────────────────────────── */
-(function() {
-  const cmd = 'curl -fsSL https://raw.githubusercontent.com/DamnSit/claude-code-termux/main/install-secure.sh | bash';
-  const el = document.getElementById('typed-cmd');
-  const cur = document.getElementById('typing-cursor');
-  const out = document.getElementById('install-output');
-  const cursorLine = document.getElementById('cursor-line');
-  let i = 0;
-  let started = false;
-
-  function type() {
-    if (i < cmd.length) {
-      el.textContent += cmd[i++];
-      setTimeout(type, 28 + Math.random() * 22);
-    } else {
-      cur.style.display = 'none';
-      setTimeout(() => {
-        cursorLine.style.display = 'none';
-        out.style.display = 'block';
-      }, 400);
+    function beltPoint(p, front) {
+      var ex = Math.cos(p.angle) * R * p.orbit;
+      var ey = Math.sin(p.angle) * R * p.orbit * 0.34;
+      var x = cx + ex * Math.cos(tilt) - ey * Math.sin(tilt);
+      var y = cy + ex * Math.sin(tilt) + ey * Math.cos(tilt);
+      var isFront = Math.sin(p.angle) > 0;
+      if (isFront !== front) return;
+      ctx.globalAlpha = p.o;
+      ctx.fillStyle = '#f2f2f0';
+      ctx.beginPath(); ctx.arc(x, y, p.s, 0, Math.PI * 2); ctx.fill();
     }
+
+    belt.forEach(function (p) { beltPoint(p, false); });   /* behind the planet */
+
+    ctx.fillStyle = '#f2f2f0';
+    disc.forEach(function (d) {
+      ctx.globalAlpha = d.o;
+      ctx.beginPath(); ctx.arc(d.x, d.y, d.s, 0, Math.PI * 2); ctx.fill();
+    });
+
+    belt.forEach(function (p) { beltPoint(p, true); });    /* in front */
+    ctx.globalAlpha = 1;
   }
 
-  function startIfVisible() {
-    if (started) return;
-    const rect = document.getElementById('hero').getBoundingClientRect();
-    if (rect.top < window.innerHeight) {
-      started = true;
-      setTimeout(type, 800);
-    }
+  var reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var running = !reduced, raf = null, last = 0;
+
+  function frame(ts) {
+    if (!running) return;
+    var dt = Math.min((ts - last) / 1000, 0.05); last = ts;
+    belt.forEach(function (p) { p.angle -= p.speed * dt; });
+    draw(ts);
+    raf = requestAnimationFrame(frame);
   }
-
-  window.addEventListener('scroll', startIfVisible);
-  startIfVisible();
+  function setRunning(on) {
+    running = on;
+    toggle.textContent = on ? 'pause orbit' : 'resume orbit';
+    toggle.setAttribute('aria-pressed', String(!on));
+    if (on) { last = performance.now(); raf = requestAnimationFrame(frame); }
+    else if (raf) cancelAnimationFrame(raf);
+  }
+  toggle.addEventListener('click', function () { setRunning(!running); });
+  draw(0);
+  if (running) { last = performance.now(); raf = requestAnimationFrame(frame); }
+  else { toggle.textContent = 'resume orbit'; toggle.setAttribute('aria-pressed', 'true'); }
 })();
 
-/* ─── SCROLL REVEAL ───────────────────────────────────────── */
-(function() {
-  const obs = new IntersectionObserver((entries) => {
-    entries.forEach(e => { if (e.isIntersecting) { e.target.classList.add('visible'); } });
-  }, { threshold: 0.1 });
-
-  document.querySelectorAll('.reveal').forEach(el => obs.observe(el));
-})();
-
-/* ─── TAB SWITCH ─────────────────────────────────────────── */
-function switchTab(name, btn) {
-  document.querySelectorAll('.install-panel').forEach(p => p.classList.remove('active'));
-  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
-  document.getElementById('panel-' + name).classList.add('active');
-  btn.classList.add('active');
-}
-
-/* ─── COPY ───────────────────────────────────────────────── */
-function copyCmd(btn, text) {
-  navigator.clipboard.writeText(text).then(() => {
-    const orig = btn.textContent;
-    btn.textContent = 'Copied!';
-    btn.classList.add('copied');
-    setTimeout(() => { btn.textContent = orig; btn.classList.remove('copied'); }, 2000);
+/* install tabs, with arrow-key support */
+(function () {
+  var tabs = Array.prototype.slice.call(document.querySelectorAll('.tab-btn'));
+  function select(tab, focus) {
+    tabs.forEach(function (t) {
+      var on = t === tab;
+      t.setAttribute('aria-selected', String(on));
+      t.tabIndex = on ? 0 : -1;
+      document.getElementById(t.getAttribute('aria-controls')).hidden = !on;
+    });
+    if (focus) tab.focus();
+  }
+  tabs.forEach(function (tab, i) {
+    tab.addEventListener('click', function () { select(tab, false); });
+    tab.addEventListener('keydown', function (e) {
+      var next = null;
+      if (e.key === 'ArrowRight') next = tabs[(i + 1) % tabs.length];
+      if (e.key === 'ArrowLeft') next = tabs[(i - 1 + tabs.length) % tabs.length];
+      if (next) { e.preventDefault(); select(next, true); }
+    });
   });
-}
+})();
+
+/* copy buttons, with a fallback for older browsers */
+(function () {
+  var status = document.getElementById('copy-status');
+  document.querySelectorAll('[data-copy]').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var text = btn.getAttribute('data-copy');
+      function done() {
+        var orig = btn.textContent;
+        btn.textContent = 'Copied';
+        status.textContent = 'Copied to clipboard.';
+        setTimeout(function () { btn.textContent = orig; }, 1800);
+      }
+      function fallback() {
+        var ta = document.createElement('textarea');
+        ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
+        document.body.appendChild(ta); ta.select();
+        try { document.execCommand('copy'); done(); }
+        catch (e) { status.textContent = 'Copy failed. Select the command and copy it manually.'; }
+        document.body.removeChild(ta);
+      }
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(done, fallback);
+      } else fallback();
+    });
+  });
+})();
 </script>
 </body>
 </html>
