@@ -552,8 +552,8 @@ function signpost(x, z, title, sub, flip) {
   g.rotation.y = flip ? -0.24 : 0.24;
   scene.add(g);
 }
-signpost(-6.1, 3.6, 'glibc linux', "the binary's home", false);
-signpost(6.1, 3.6, 'termux', 'bionic android', true);
+signpost(-6.4, 4.1, 'glibc linux', "the binary's home", false);
+signpost(6.4, 4.1, 'termux', 'bionic android', true);
 
 /* rocks along the waterline, pines on the banks, drifting clouds */
 const rockMat = new THREE.MeshStandardMaterial({ color: 0x7d8a84, roughness: 1, flatShading: true });
@@ -822,8 +822,8 @@ btnSend.addEventListener('click', () => {
   if (landed || failed) return;
   crateBodyP.wakeUp();
   const dx = FAR.x - crateBodyP.position.x;
-  crateBodyP.velocity.set(Math.max(4.2, dx * 0.85), 3.4, 0);
-  crateBodyP.angularVelocity.set(0, 0, -1.6);
+  crateBodyP.velocity.set(5.6, 2.6, 0);
+  crateBodyP.angularVelocity.set(0, 0, -0.7);
   sending = true;
   sfx.grab();
 });
@@ -892,9 +892,11 @@ function frame() {
   }
   if (sending && !landed && !failed) {
     crateBodyP.wakeUp();
-    if (crateBodyP.position.x < 6.2) {
-      crateBodyP.velocity.x = Math.max(crateBodyP.velocity.x, 3.4);
-      crateBodyP.angularVelocity.scale(0.9, crateBodyP.angularVelocity);
+    if (crateBodyP.position.x < 6.4) {
+      crateBodyP.velocity.x = 4.6;
+      crateBodyP.velocity.z = -crateBodyP.position.z * 4;
+      crateBodyP.angularVelocity.scale(0.8, crateBodyP.angularVelocity);
+      crateBodyP.quaternion.slerp(new CANNON.Quaternion(0, 0, 0, 1), 0.06, crateBodyP.quaternion);
     } else sending = false;
   }
   world.step(1 / 60, dt, 3);
@@ -903,7 +905,7 @@ function frame() {
 
   if (!landed && !failed) {
     if (crate.position.y < -1.15 && Math.abs(crate.position.x) < 4.4) failInRiver();
-    else if (crate.position.x > 5.6 && crate.position.y > 0.4 && crateBodyP.velocity.length() < 2.6) land();
+    else if (crate.position.x > 5.4 && crate.position.y > 0.4 && crateBodyP.velocity.length() < 3.6) land();
   }
 
   if (splashT < 1) {
