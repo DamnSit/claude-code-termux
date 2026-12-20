@@ -5,25 +5,29 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; connect-src 'none'; form-action 'none'; upgrade-insecure-requests">
 <meta name="referrer" content="strict-origin-when-cross-origin">
-<title>Claude Code on Termux, native ARM64 for Android</title>
-<meta name="description" content="Run the official Claude Code linux-arm64 binary directly on Android with Termux and glibc-runner. No Ubuntu, no proot, no emulator, no root.">
+<title>claude-code-termux: the official binary, running on Android</title>
+<meta name="description" content="Claude Code's official linux-arm64 binary runs directly in Termux on Android, bridged over the glibc and Bionic divide by glibc-runner. No Ubuntu, no proot, no emulator, no root.">
 <style>
-/* Design read: developer tool page for Termux users, in DamnSit's monochrome
-   stipple-planet language, dial ENERGY 2 / RHYTHM 3 / MOTION 2.
-   Reasons: black and white carry the settled planet identity; one terracotta
-   accent marks the single action that matters (install); mono type is used
-   only where the content is literally a terminal; the stipple disc is the
-   identity motif, not decoration. */
+/* Design read: a project page for Termux users, built from this project's own
+   material only. The whole project is one crossing: a glibc Linux binary
+   getting onto Bionic Android. So the page is drawn as two territories with a
+   bridge between them, on warm paper with ink and clay. Nothing here is
+   borrowed from any other project.
+   Dial: ENERGY 2 / RHYTHM 3 / MOTION 1. Motion is only the bridge toggle,
+   because the toggle is the argument. */
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
 :root {
-  --bg: #0a0a0b;
-  --panel: #111113;
-  --line: #26262a;
-  --text: #f2f2f0;
-  --muted: #a9a9b2;
-  --accent: #e08a63;
-  --accent-ink: #160b06;
+  --paper: #f5f0e6;
+  --paper-2: #ede5d3;
+  --ink: #211a13;
+  --ink-soft: #57493a;
+  --line: #d8cbb2;
+  --clay: #b3401e;
+  --clay-ink: #fff7ee;
+  --code-bg: #211a13;
+  --code-text: #f5ead9;
+  --serif: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
   --sans: ui-sans-serif, system-ui, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
   --mono: ui-monospace, "SF Mono", "Cascadia Mono", Menlo, Consolas, monospace;
 }
@@ -31,213 +35,217 @@
 html { scroll-behavior: smooth; }
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
-  *, *::before, *::after { animation: none !important; transition: none !important; }
+  *, *::before, *::after { transition: none !important; animation: none !important; }
 }
 
 body {
-  background: var(--bg);
-  color: var(--text);
+  background: var(--paper);
+  color: var(--ink);
   font-family: var(--sans);
-  font-size: 16px;
-  line-height: 1.6;
+  font-size: 16.5px;
+  line-height: 1.62;
   overflow-x: hidden;
 }
-
 a, button { cursor: pointer; }
-a:focus-visible, button:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 3px;
-}
-::selection { background: var(--accent); color: var(--accent-ink); }
+a:focus-visible, button:focus-visible { outline: 2px solid var(--clay); outline-offset: 3px; }
+::selection { background: var(--clay); color: var(--clay-ink); }
 
-.wrap { max-width: 1120px; margin: 0 auto; padding: 0 24px; }
+.wrap { max-width: 1080px; margin: 0 auto; padding: 0 24px; }
 
 /* header */
-header {
-  position: sticky; top: 0; z-index: 10;
-  background: rgba(10,10,11,.92);
-  border-bottom: 1px solid var(--line);
-}
+header { border-bottom: 2px solid var(--ink); }
 .header-in {
   display: flex; align-items: center; justify-content: space-between;
-  gap: 16px; min-height: 60px; flex-wrap: wrap; padding-top: 8px; padding-bottom: 8px;
+  gap: 12px; flex-wrap: wrap; padding-top: 6px; padding-bottom: 6px;
 }
-.brand { font-family: var(--mono); font-size: 14px; color: var(--text); text-decoration: none; }
-.brand b { color: var(--accent); font-weight: 700; }
-nav { display: flex; gap: 4px; flex-wrap: wrap; }
+.brand { font-family: var(--mono); font-size: 14.5px; font-weight: 700; color: var(--ink); text-decoration: none; padding: 10px 0; }
+.brand span { color: var(--clay); }
+nav { display: flex; flex-wrap: wrap; }
 nav a {
-  color: var(--muted); text-decoration: none; font-size: 14px;
+  color: var(--ink-soft); text-decoration: none; font-size: 14.5px;
   padding: 10px 12px; min-height: 44px; display: inline-flex; align-items: center;
 }
-nav a:hover { color: var(--text); }
-nav a.gh { color: var(--accent); font-weight: 600; }
+nav a:hover { color: var(--ink); text-decoration: underline; text-underline-offset: 4px; }
+nav a.gh { color: var(--clay); font-weight: 700; }
 
 /* hero */
-.hero { padding: 72px 0 56px; }
-.hero-grid {
-  display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, .85fr);
-  gap: 40px; align-items: center;
-}
-.kicker { font-family: var(--mono); font-size: 13px; color: var(--muted); margin-bottom: 20px; }
-.kicker b { color: var(--text); font-weight: 600; }
+.hero { padding: 64px 0 0; }
+.eyebrow { font-family: var(--mono); font-size: 13px; color: var(--ink-soft); margin-bottom: 18px; }
 h1 {
-  font-size: clamp(44px, 7.2vw, 84px);
-  line-height: .98; letter-spacing: -.03em; font-weight: 800;
+  font-family: var(--serif);
+  font-size: clamp(42px, 6.8vw, 76px);
+  line-height: 1.02; letter-spacing: -.015em; font-weight: 700;
+  max-width: 13em;
 }
-h1 .accent { color: var(--accent); }
-.lede { color: var(--muted); font-size: 18px; max-width: 34em; margin-top: 24px; }
-.lede strong { color: var(--text); font-weight: 600; }
+h1 em { font-style: italic; color: var(--clay); }
+.lede { font-size: 19px; color: var(--ink-soft); max-width: 36em; margin-top: 22px; }
+.lede strong { color: var(--ink); }
 
-.planet-box { position: relative; }
-#planet { width: 100%; aspect-ratio: 1 / 1; display: block; }
-.orbit-toggle {
-  position: absolute; right: 0; bottom: 0;
-  font-family: var(--mono); font-size: 12px;
-  color: var(--muted); background: transparent;
-  border: 1px solid var(--line); border-radius: 4px;
-  padding: 8px 12px; min-height: 44px;
+/* the crossing diagram: this project's own picture */
+.crossing { margin-top: 52px; border: 2px solid var(--ink); background: var(--paper-2); }
+.crossing-head {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+  padding: 14px 20px; border-bottom: 1px solid var(--line);
 }
-.orbit-toggle:hover { color: var(--text); border-color: var(--muted); }
+.crossing-head p { font-family: var(--mono); font-size: 13px; color: var(--ink-soft); }
+.switch { display: flex; border: 2px solid var(--ink); }
+.switch button {
+  font-family: var(--mono); font-size: 13px; font-weight: 700;
+  background: transparent; color: var(--ink); border: none;
+  padding: 10px 16px; min-height: 44px;
+}
+.switch button + button { border-left: 2px solid var(--ink); }
+.switch button[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
 
-/* install command bar: the one action */
+.territories {
+  display: grid; grid-template-columns: minmax(0,1fr) 150px minmax(0,1fr);
+  align-items: stretch;
+}
+.territory { padding: 28px 24px; }
+.territory h2 { font-family: var(--mono); font-size: 14px; letter-spacing: .04em; margin-bottom: 12px; }
+.territory .big { font-family: var(--serif); font-size: 27px; line-height: 1.15; font-weight: 700; }
+.territory p { color: var(--ink-soft); font-size: 15px; margin-top: 10px; }
+.territory code { font-family: var(--mono); font-size: .92em; color: var(--ink); }
+
+.bridge {
+  position: relative; display: flex; flex-direction: column;
+  align-items: center; justify-content: center; gap: 10px;
+  padding: 24px 8px; text-align: center;
+}
+.bridge::before {
+  content: ""; position: absolute; left: 50%; top: 0; bottom: 0;
+  border-left: 2px dashed var(--clay); opacity: .55;
+}
+.bridge .plank {
+  position: relative; font-family: var(--mono); font-size: 13px; font-weight: 700;
+  background: var(--paper-2); padding: 6px 10px; color: var(--ink-soft);
+  transition: color .25s, background .25s;
+}
+.crossing[data-mode="grun"] .bridge .plank { background: var(--clay); color: var(--clay-ink); }
+.bridge .verdict { position: relative; font-family: var(--mono); font-size: 12.5px; background: var(--paper-2); padding: 4px 8px; }
+.crossing[data-mode="direct"] .verdict { color: var(--clay); font-weight: 700; }
+.crossing[data-mode="grun"] .verdict { color: var(--ink); font-weight: 700; }
+
+/* install command */
 .cmdbar {
-  margin-top: 48px;
-  display: flex; align-items: stretch; gap: 0;
-  border: 1px solid var(--line); background: var(--panel);
+  margin-top: 40px; display: flex; align-items: stretch;
+  background: var(--code-bg); color: var(--code-text);
 }
 .cmdbar code {
-  flex: 1; min-width: 0;
-  font-family: var(--mono); font-size: 14px; line-height: 1.5;
+  flex: 1; min-width: 0; font-family: var(--mono); font-size: 14px; line-height: 1.55;
   padding: 18px 20px; overflow-x: auto; white-space: nowrap;
-  color: var(--text);
 }
-.cmdbar code .prompt { color: var(--accent); user-select: none; }
+.cmdbar code .prompt { color: #e8a07c; user-select: none; }
 .copy-btn {
-  flex-shrink: 0;
-  font-family: var(--mono); font-size: 13px; font-weight: 700;
-  background: var(--accent); color: var(--accent-ink);
-  border: none; padding: 0 22px; min-height: 44px;
+  flex-shrink: 0; font-family: var(--mono); font-size: 13px; font-weight: 700;
+  background: var(--clay); color: var(--clay-ink); border: none;
+  padding: 0 22px; min-height: 44px;
 }
-.copy-btn:hover { background: #eda07c; }
-.copy-btn:active { background: #cf764f; }
-
-.spec-row {
-  margin-top: 18px; font-family: var(--mono); font-size: 13px; color: var(--muted);
-  display: flex; flex-wrap: wrap; gap: 8px 28px;
-}
-.spec-row span::before { content: "· "; color: var(--accent); }
-.spec-row span:first-child::before { content: ""; }
+.copy-btn:hover { background: #c94e27; }
+.copy-btn:active { background: #9c3517; }
+.under-cmd { margin-top: 14px; font-family: var(--mono); font-size: 13px; color: var(--ink-soft); }
 
 /* sections */
 section { padding: 72px 0; border-top: 1px solid var(--line); }
-h2 { font-size: clamp(28px, 4vw, 40px); letter-spacing: -.02em; line-height: 1.1; font-weight: 800; }
-.section-lede { color: var(--muted); max-width: 38em; margin-top: 14px; }
+.hero + section { border-top: none; }
+h2.title { font-family: var(--serif); font-size: clamp(30px, 4.4vw, 44px); line-height: 1.08; font-weight: 700; max-width: 18em; }
+.section-lede { color: var(--ink-soft); max-width: 40em; margin-top: 14px; font-size: 17px; }
+.section-lede code { font-family: var(--mono); font-size: .92em; color: var(--ink); }
 
-/* problem / fix rows: paired editorial lines, not cards */
-.pairs { margin-top: 44px; }
-.pair {
-  display: grid; grid-template-columns: 64px minmax(0,1fr) minmax(0,1fr);
-  gap: 24px; padding: 28px 0; border-top: 1px solid var(--line);
+/* blockers as a spec sheet, ruled rows with a margin column */
+.sheet { margin-top: 44px; border-top: 2px solid var(--ink); }
+.sheet-row {
+  display: grid; grid-template-columns: 210px minmax(0,1fr) minmax(0,1fr);
+  gap: 28px; padding: 26px 0; border-bottom: 1px solid var(--line);
 }
-.pair:last-child { border-bottom: 1px solid var(--line); }
-.pair .num { font-family: var(--mono); font-size: 13px; color: var(--accent); padding-top: 4px; }
-.pair h3 { font-size: 17px; margin-bottom: 6px; }
-.pair p { color: var(--muted); font-size: 15px; }
-.pair code, .section-lede code, td code { font-family: var(--mono); font-size: .92em; color: var(--text); }
-.pair .fix h3::before { content: "fix: "; font-family: var(--mono); font-size: 13px; color: var(--accent); font-weight: 400; }
+.sheet-row .margin-note { font-family: var(--mono); font-size: 13px; color: var(--clay); font-weight: 700; padding-top: 3px; }
+.sheet-row h3 { font-size: 17.5px; margin-bottom: 6px; }
+.sheet-row p { color: var(--ink-soft); font-size: 15.5px; }
+.sheet-row code { font-family: var(--mono); font-size: .92em; color: var(--ink); }
+.sheet-row .answer h3::before { content: "answered by "; font-family: var(--mono); font-weight: 400; font-size: 13px; color: var(--ink-soft); }
 
-/* architecture chain */
-.chain {
-  margin-top: 44px; list-style: none;
-  display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 0;
-  border: 1px solid var(--line);
+/* the route: vertical itinerary */
+.route { margin-top: 44px; list-style: none; max-width: 720px; }
+.route li {
+  display: grid; grid-template-columns: 54px minmax(0,1fr); gap: 20px;
+  padding: 22px 0; border-bottom: 1px solid var(--line); position: relative;
 }
-.chain li { padding: 24px; background: var(--panel); position: relative; }
-.chain li + li { border-left: 1px solid var(--line); }
-.chain .step { font-family: var(--mono); font-size: 12px; color: var(--muted); }
-.chain .name { font-family: var(--mono); font-size: 19px; font-weight: 700; margin: 8px 0 4px; word-break: break-word; }
-.chain .what { color: var(--muted); font-size: 14px; }
-.chain li:not(:last-child)::after {
-  content: "→"; position: absolute; right: -11px; top: 50%;
-  transform: translateY(-50%); z-index: 1;
-  background: var(--bg); color: var(--accent);
-  width: 22px; text-align: center; font-size: 15px;
-}
+.route li:first-child { border-top: 2px solid var(--ink); }
+.route .leg { font-family: var(--mono); font-size: 13px; color: var(--ink-soft); padding-top: 5px; }
+.route .stop { font-family: var(--mono); font-size: 20px; font-weight: 700; }
+.route .stop span { color: var(--clay); }
+.route p { color: var(--ink-soft); font-size: 15.5px; margin-top: 4px; max-width: 34em; }
 
 /* install tabs */
-.tabs { margin-top: 40px; display: flex; gap: 0; border: 1px solid var(--line); border-bottom: none; width: fit-content; max-width: 100%; flex-wrap: wrap; }
+.tabs { margin-top: 40px; display: flex; flex-wrap: wrap; border: 2px solid var(--ink); border-bottom: none; width: fit-content; max-width: 100%; }
 .tab-btn {
-  font-family: var(--mono); font-size: 14px;
-  color: var(--muted); background: transparent; border: none;
-  padding: 12px 22px; min-height: 48px;
+  font-family: var(--mono); font-size: 14px; font-weight: 700;
+  color: var(--ink-soft); background: transparent; border: none;
+  padding: 12px 24px; min-height: 48px;
 }
-.tab-btn + .tab-btn { border-left: 1px solid var(--line); }
-.tab-btn:hover { color: var(--text); }
-.tab-btn[aria-selected="true"] { color: var(--accent-ink); background: var(--accent); font-weight: 700; }
-.panel { border: 1px solid var(--line); background: var(--panel); }
+.tab-btn + .tab-btn { border-left: 2px solid var(--ink); }
+.tab-btn:hover { color: var(--ink); }
+.tab-btn[aria-selected="true"] { background: var(--ink); color: var(--paper); }
+.panel { border: 2px solid var(--ink); background: var(--paper-2); }
 .panel[hidden] { display: none; }
-.panel .cmdbar { margin-top: 0; border: none; border-bottom: 1px solid var(--line); }
+.panel .cmdbar { margin-top: 0; }
 .panel .cmdbar code { white-space: pre-wrap; word-break: break-all; }
-.panel .note { padding: 18px 20px; color: var(--muted); font-size: 15px; }
-.panel .note strong { color: var(--text); }
-.panel .note code { font-family: var(--mono); font-size: .92em; color: var(--text); }
+.panel .note { padding: 18px 20px; color: var(--ink-soft); font-size: 15.5px; }
+.panel .note strong { color: var(--ink); }
+.panel .note code { font-family: var(--mono); font-size: .92em; color: var(--ink); }
 
-.settings { margin-top: 32px; }
-.settings h3 { font-size: 17px; margin-bottom: 6px; }
-.settings p { color: var(--muted); font-size: 15px; max-width: 42em; }
+.settings { margin-top: 36px; max-width: 720px; }
+.settings h3 { font-family: var(--serif); font-size: 24px; margin-bottom: 8px; }
+.settings p { color: var(--ink-soft); font-size: 15.5px; }
+.settings p code { font-family: var(--mono); font-size: .92em; color: var(--ink); }
 .settings .panel { margin-top: 16px; }
 .settings pre {
   font-family: var(--mono); font-size: 13.5px; line-height: 1.7;
-  padding: 20px; overflow-x: auto; color: var(--text);
+  padding: 20px; overflow-x: auto; color: var(--ink);
 }
 .settings .copy-row { border-top: 1px solid var(--line); display: flex; justify-content: flex-end; }
 .settings .copy-btn { min-height: 48px; }
 
 /* comparison */
-.table-scroll { margin-top: 40px; overflow-x: auto; border: 1px solid var(--line); }
-table { width: 100%; border-collapse: collapse; min-width: 640px; background: var(--panel); }
-th, td { text-align: left; padding: 15px 20px; font-size: 15px; border-bottom: 1px solid var(--line); }
-thead th { font-family: var(--mono); font-size: 13px; font-weight: 600; color: var(--muted); }
-thead th.hl, td.hl { color: var(--text); }
-thead th.hl { color: var(--accent); }
-td { color: var(--muted); }
+.table-scroll { margin-top: 40px; overflow-x: auto; border: 2px solid var(--ink); background: var(--paper-2); }
+table { width: 100%; border-collapse: collapse; min-width: 640px; }
+th, td { text-align: left; padding: 15px 20px; font-size: 15.5px; border-bottom: 1px solid var(--line); }
+thead th { font-family: var(--mono); font-size: 13px; color: var(--ink-soft); border-bottom: 2px solid var(--ink); }
+thead th.hl { color: var(--clay); }
+td { color: var(--ink-soft); }
+td.hl { color: var(--ink); font-weight: 700; background: rgba(179,64,30,.07); }
 tbody tr:last-child td { border-bottom: none; }
-td.hl { font-weight: 600; background: rgba(224,138,99,.06); }
 
 /* closing */
-.closing h2 { font-size: clamp(34px, 5.4vw, 56px); }
-.closing .links { margin-top: 28px; display: flex; gap: 28px; flex-wrap: wrap; }
-.closing .links a { color: var(--accent); font-weight: 600; text-decoration: none; padding: 10px 0; min-height: 44px; display: inline-flex; align-items: center; }
-.closing .links a:hover { text-decoration: underline; }
-
-footer { border-top: 1px solid var(--line); padding: 32px 0 44px; }
-.footer-in {
-  display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap;
-  font-family: var(--mono); font-size: 13px; color: var(--muted);
+.closing h2.title { font-size: clamp(36px, 5.6vw, 58px); }
+.closing .links { margin-top: 30px; display: flex; gap: 30px; flex-wrap: wrap; }
+.closing .links a {
+  color: var(--clay); font-weight: 700; text-decoration: none;
+  padding: 10px 0; min-height: 44px; display: inline-flex; align-items: center;
 }
-footer a { color: var(--muted); text-decoration: none; padding: 8px 0; display: inline-block; }
-footer a:hover { color: var(--text); }
+.closing .links a:hover { text-decoration: underline; text-underline-offset: 4px; }
+
+footer { border-top: 2px solid var(--ink); padding: 30px 0 44px; }
+.footer-in {
+  display: flex; justify-content: space-between; gap: 14px; flex-wrap: wrap;
+  font-family: var(--mono); font-size: 13px; color: var(--ink-soft);
+}
+footer a { color: var(--ink-soft); text-decoration: none; padding: 8px 0; display: inline-block; }
+footer a:hover { color: var(--ink); text-decoration: underline; text-underline-offset: 4px; }
 .footer-links { display: flex; gap: 24px; flex-wrap: wrap; }
 
-.sr-only {
-  position: absolute; width: 1px; height: 1px; overflow: hidden;
-  clip: rect(0 0 0 0); white-space: nowrap;
-}
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
 @media (max-width: 820px) {
-  .hero { padding: 48px 0 44px; }
-  .hero-grid { grid-template-columns: 1fr; gap: 8px; }
-  .planet-box { max-width: 340px; margin: 12px auto 0; width: 100%; }
+  .hero { padding-top: 44px; }
   section { padding: 52px 0; }
-  .pair { grid-template-columns: 1fr; gap: 10px; }
-  .pair .num { padding-top: 0; }
-  .chain { grid-template-columns: 1fr; }
-  .chain li + li { border-left: none; border-top: 1px solid var(--line); }
-  .chain li:not(:last-child)::after {
-    right: auto; left: 24px; top: auto; bottom: -11px; transform: rotate(90deg);
-  }
+  .territories { grid-template-columns: 1fr; }
+  .bridge { padding: 18px 8px; }
+  .bridge::before { left: 0; right: 0; top: 50%; bottom: auto; border-left: none; border-top: 2px dashed var(--clay); }
+  .sheet-row { grid-template-columns: 1fr; gap: 10px; }
   .cmdbar code { font-size: 12.5px; padding: 16px; }
   .copy-btn { padding: 0 16px; }
+  .route li { grid-template-columns: 40px minmax(0,1fr); gap: 14px; }
 }
 </style>
 </head>
@@ -245,10 +253,10 @@ footer a:hover { color: var(--text); }
 
 <header>
   <div class="wrap header-in">
-    <a class="brand" href="#top"><b>damnsit</b> / claude-code-termux</a>
+    <a class="brand" href="#top">claude-code<span>-</span>termux</a>
     <nav aria-label="Page">
-      <a href="#why">Why it works</a>
-      <a href="#how">How it runs</a>
+      <a href="#blockers">The divide</a>
+      <a href="#route">The route</a>
       <a href="#install">Install</a>
       <a href="#compare">Compare</a>
       <a class="gh" href="https://github.com/DamnSit/claude-code-termux" target="_blank" rel="noopener noreferrer">GitHub</a>
@@ -260,64 +268,81 @@ footer a:hover { color: var(--text); }
 
   <div class="hero">
     <div class="wrap">
-      <div class="hero-grid">
-        <div>
-          <p class="kicker"><b>claude-code-termux</b> · open source · android arm64</p>
-          <h1>Claude Code runs on your <span class="accent">phone.</span></h1>
-          <p class="lede">The official <strong>linux-arm64 binary</strong>, launched directly in Termux through glibc-runner. No Ubuntu install, no proot distro, no emulator, no root.</p>
+      <p class="eyebrow">open source · android arm64 · termux</p>
+      <h1>A Linux binary, <em>at home</em> on Android.</h1>
+      <p class="lede">Claude Code ships as a <strong>glibc linux-arm64 binary</strong>. Android speaks Bionic, so it will not start there. This project builds the crossing: the official binary, unmodified, launched in Termux through <strong>glibc-runner</strong>. No Ubuntu, no proot, no emulator, no root.</p>
+
+      <div class="crossing" id="crossing" data-mode="grun">
+        <div class="crossing-head">
+          <p>the divide, and the bridge over it</p>
+          <div class="switch" role="group" aria-label="Launch method">
+            <button type="button" id="mode-direct" aria-pressed="false">run it directly</button>
+            <button type="button" id="mode-grun" aria-pressed="true">run it through grun</button>
+          </div>
         </div>
-        <div class="planet-box">
-          <canvas id="planet" width="640" height="640" role="img" aria-label="A stippled planet with a belt of asteroids orbiting it, drawn in white dots on black."></canvas>
-          <button class="orbit-toggle" id="orbit-toggle" type="button" aria-pressed="false">pause orbit</button>
+        <div class="territories">
+          <div class="territory">
+            <h2>this side: glibc linux</h2>
+            <p class="big">linux-arm64</p>
+            <p>The official Anthropic binary, built for glibc Linux, expecting glibc paths and a glibc loader.</p>
+          </div>
+          <div class="bridge" aria-hidden="true">
+            <span class="plank" id="bridge-plank">grun</span>
+            <span class="verdict" id="bridge-verdict">it runs</span>
+          </div>
+          <div class="territory">
+            <h2>that side: bionic android</h2>
+            <p class="big">Termux</p>
+            <p>Your phone. Bionic libc, Termux paths under <code>$PREFIX</code>, and no Linux distribution anywhere.</p>
+          </div>
         </div>
+        <p class="sr-only" role="status" id="crossing-status">Running through grun: the glibc binary starts on Bionic Android.</p>
       </div>
 
       <div class="cmdbar">
         <code><span class="prompt">$ </span>curl -fsSL https://raw.githubusercontent.com/DamnSit/claude-code-termux/main/install-secure.sh | bash</code>
         <button class="copy-btn" type="button" data-copy="curl -fsSL https://raw.githubusercontent.com/DamnSit/claude-code-termux/main/install-secure.sh | bash">Copy</button>
       </div>
-      <p class="spec-row" aria-label="Requirements">
-        <span>Android ARM64</span><span>Termux</span><span>no root</span><span>no Ubuntu</span><span>no emulator</span>
-      </p>
+      <p class="under-cmd">one command in Termux, then type claude. checksum-verified install, no root asked.</p>
     </div>
   </div>
 
-  <section id="why">
+  <section id="blockers">
     <div class="wrap">
-      <h2>Why a normal install fails, and what this does instead</h2>
-      <p class="section-lede">Android is not a standard glibc Linux environment, so the official binary refuses to start. Each blocker below has a specific answer in this project.</p>
+      <h2 class="title">Three things stand on the far bank</h2>
+      <p class="section-lede">Each one is a real reason a normal install dies on Android, and each has a specific answer in this project.</p>
 
-      <div class="pairs">
-        <div class="pair">
-          <div class="num">01</div>
+      <div class="sheet">
+        <div class="sheet-row">
+          <div class="margin-note">blocker 1<br>libc</div>
           <div>
             <h3>glibc binary, Bionic system</h3>
-            <p>Anthropic ships Claude Code for glibc Linux. Android uses Bionic libc, so the binary cannot execute directly.</p>
+            <p>The official binary is built for glibc Linux. Android uses Bionic libc, so the binary cannot execute directly.</p>
           </div>
-          <div class="fix">
+          <div class="answer">
             <h3>glibc-runner</h3>
-            <p>The launcher starts the official binary through <code>grun</code>, the Termux glibc bridge. No container, no proot, no Ubuntu.</p>
+            <p>The launcher starts the binary through <code>grun</code>, the Termux glibc bridge. No container, no proot, no Ubuntu.</p>
           </div>
         </div>
-        <div class="pair">
-          <div class="num">02</div>
+        <div class="sheet-row">
+          <div class="margin-note">blocker 2<br>paths</div>
           <div>
             <h3>Termux paths differ</h3>
             <p>Android and Termux use different filesystem paths and runtime behavior than a normal Linux distribution, so installers guess wrong.</p>
           </div>
-          <div class="fix">
-            <h3>platform patch</h3>
+          <div class="answer">
+            <h3>a platform patch</h3>
             <p>The wrapper detects Android, installs the linux-arm64 package with the right flags, and launches it through <code>grun</code>.</p>
           </div>
         </div>
-        <div class="pair">
-          <div class="num">03</div>
+        <div class="sheet-row">
+          <div class="margin-note">blocker 3<br>versions</div>
           <div>
             <h3>Old pins go stale</h3>
             <p>Pinning an old JavaScript-only version dodges the native binary problem, then leaves you behind every official release.</p>
           </div>
-          <div class="fix">
-            <h3>latest official binary</h3>
+          <div class="answer">
+            <h3>the latest binary</h3>
             <p>You run <code>@anthropic-ai/claude-code-linux-arm64</code> at its latest version, with update support from the wrapper.</p>
           </div>
         </div>
@@ -325,31 +350,39 @@ footer a:hover { color: var(--text); }
     </div>
   </section>
 
-  <section id="how">
+  <section id="route">
     <div class="wrap">
-      <h2>How it runs</h2>
-      <p class="section-lede">The launcher stays small. Termux calls <code>grun</code>, and <code>grun</code> starts the official binary.</p>
+      <h2 class="title">The route, leg by leg</h2>
+      <p class="section-lede">Nothing exotic travels with you. Four stops, and the launcher stays small.</p>
 
-      <ol class="chain">
+      <ol class="route">
         <li>
-          <div class="step">step 1</div>
-          <div class="name">claude</div>
-          <p class="what">Launcher, written in shell, npm, or Rust depending on how you installed.</p>
+          <div class="leg">leg 1</div>
+          <div>
+            <p class="stop">claude</p>
+            <p>The launcher you type. Written in shell, npm, or Rust, depending on how you installed.</p>
+          </div>
         </li>
         <li>
-          <div class="step">step 2</div>
-          <div class="name">grun</div>
-          <p class="what">glibc-runner, the bridge between Bionic Android and glibc binaries.</p>
+          <div class="leg">leg 2</div>
+          <div>
+            <p class="stop">grun <span>the bridge</span></p>
+            <p>glibc-runner carries the binary across the libc divide, from Bionic Android into glibc expectations.</p>
+          </div>
         </li>
         <li>
-          <div class="step">step 3</div>
-          <div class="name">linux-arm64</div>
-          <p class="what">The official Anthropic binary, unmodified, from their npm package.</p>
+          <div class="leg">leg 3</div>
+          <div>
+            <p class="stop">linux-arm64</p>
+            <p>The official Anthropic binary itself, unmodified, from their npm package. Native speed, current version.</p>
+          </div>
         </li>
         <li>
-          <div class="step">step 4</div>
-          <div class="name">API</div>
-          <p class="what">Anthropic's API, or your own endpoint if you configure one.</p>
+          <div class="leg">leg 4</div>
+          <div>
+            <p class="stop">the API</p>
+            <p>Anthropic's API, or your own endpoint if you configure one below.</p>
+          </div>
         </li>
       </ol>
     </div>
@@ -357,7 +390,7 @@ footer a:hover { color: var(--text); }
 
   <section id="install">
     <div class="wrap">
-      <h2>Install</h2>
+      <h2 class="title">Pick your way across</h2>
       <p class="section-lede">Shell is the shortest path. npm keeps updates managed. Rust gives you a compiled launcher.</p>
 
       <div class="tabs" role="tablist" aria-label="Install method">
@@ -394,8 +427,8 @@ footer a:hover { color: var(--text); }
       </div>
 
       <div class="settings">
-        <h3>Custom endpoint, optional</h3>
-        <p>Point Claude Code at another provider by setting environment values in <code>~/.claude/settings.json</code>. Replace the key with your own.</p>
+        <h3>Your own endpoint, if you want one</h3>
+        <p>Point Claude Code at another provider through environment values in <code>~/.claude/settings.json</code>. Replace the key with your own.</p>
         <div class="panel">
           <pre>{
   "env": {
@@ -415,8 +448,8 @@ footer a:hover { color: var(--text); }
 
   <section id="compare">
     <div class="wrap">
-      <h2>Against the other ways people do this</h2>
-      <p class="section-lede">Two common workarounds: pinning an old JavaScript version, or running a full proot Ubuntu. Both cost you something this project does not.</p>
+      <h2 class="title">The other crossings cost more</h2>
+      <p class="section-lede">Pinning an old JavaScript version, or hauling a full proot Ubuntu onto the phone. Both get you there, at a price.</p>
 
       <div class="table-scroll">
         <table>
@@ -439,7 +472,7 @@ footer a:hover { color: var(--text); }
 
   <section class="closing">
     <div class="wrap">
-      <h2>One command.<br>Then <span style="color:var(--accent)">claude</span> in Termux.</h2>
+      <h2 class="title">Cross over. Then just type <em style="color:var(--clay)">claude</em>.</h2>
       <div class="cmdbar">
         <code><span class="prompt">$ </span>curl -fsSL https://raw.githubusercontent.com/DamnSit/claude-code-termux/main/install-secure.sh | bash</code>
         <button class="copy-btn" type="button" data-copy="curl -fsSL https://raw.githubusercontent.com/DamnSit/claude-code-termux/main/install-secure.sh | bash">Copy</button>
@@ -456,7 +489,7 @@ footer a:hover { color: var(--text); }
 
 <footer>
   <div class="wrap footer-in">
-    <span>damnsit / claude-code-termux</span>
+    <span>claude-code-termux, by DamnSit</span>
     <span class="footer-links">
       <a href="https://github.com/DamnSit/claude-code-termux" target="_blank" rel="noopener noreferrer">GitHub</a>
       <a href="https://www.npmjs.com/package/@xurxuo/claude-code-termux" target="_blank" rel="noopener noreferrer">npm</a>
@@ -469,91 +502,31 @@ footer a:hover { color: var(--text); }
 <p class="sr-only" role="status" id="copy-status"></p>
 
 <script>
-/* Stipple planet: the disc stays still, the belt orbits.
-   Inner asteroids move faster than outer ones, as they should. */
+/* The bridge toggle: the page's one piece of motion, because it is the argument. */
 (function () {
-  var canvas = document.getElementById('planet');
-  var ctx = canvas.getContext('2d');
-  var toggle = document.getElementById('orbit-toggle');
-  var W = canvas.width, H = canvas.height;
-  var cx = W / 2, cy = H / 2, R = W * 0.30;
+  var box = document.getElementById('crossing');
+  var direct = document.getElementById('mode-direct');
+  var grun = document.getElementById('mode-grun');
+  var plank = document.getElementById('bridge-plank');
+  var verdict = document.getElementById('bridge-verdict');
+  var status = document.getElementById('crossing-status');
 
-  /* deterministic pseudo-random so the planet looks the same every load */
-  var seed = 1337;
-  function rand() { seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648; }
-
-  var disc = [];
-  for (var i = 0; i < 5200; i++) {
-    var a = rand() * Math.PI * 2;
-    var r = Math.sqrt(rand()) * R;
-    var x = cx + Math.cos(a) * r, y = cy + Math.sin(a) * r;
-    /* light falls from the upper left: denser, brighter dots there */
-    var light = 0.5 + ((cx - x) + (cy - y)) / (2.6 * R);
-    if (rand() > light) continue;
-    disc.push({ x: x, y: y, s: 0.7 + rand() * 1.5, o: 0.25 + light * 0.75 });
-  }
-
-  var belt = [];
-  for (var j = 0; j < 420; j++) {
-    var orbit = 1.25 + rand() * 0.55;          /* in units of R */
-    belt.push({
-      orbit: orbit,
-      angle: rand() * Math.PI * 2,
-      speed: 0.55 / Math.pow(orbit, 1.5),      /* Kepler-ish: inner is faster */
-      s: 0.6 + rand() * 1.8,
-      o: 0.3 + rand() * 0.7
-    });
-  }
-  var tilt = -0.32; /* belt plane tilt, radians */
-
-  function draw(t) {
-    ctx.clearRect(0, 0, W, H);
-
-    function beltPoint(p, front) {
-      var ex = Math.cos(p.angle) * R * p.orbit;
-      var ey = Math.sin(p.angle) * R * p.orbit * 0.34;
-      var x = cx + ex * Math.cos(tilt) - ey * Math.sin(tilt);
-      var y = cy + ex * Math.sin(tilt) + ey * Math.cos(tilt);
-      var isFront = Math.sin(p.angle) > 0;
-      if (isFront !== front) return;
-      ctx.globalAlpha = p.o;
-      ctx.fillStyle = '#f2f2f0';
-      ctx.beginPath(); ctx.arc(x, y, p.s, 0, Math.PI * 2); ctx.fill();
+  function set(mode) {
+    box.setAttribute('data-mode', mode);
+    direct.setAttribute('aria-pressed', String(mode === 'direct'));
+    grun.setAttribute('aria-pressed', String(mode === 'grun'));
+    if (mode === 'direct') {
+      plank.textContent = 'no bridge';
+      verdict.textContent = 'exec fails';
+      status.textContent = 'Running directly: the glibc binary cannot execute on Bionic Android.';
+    } else {
+      plank.textContent = 'grun';
+      verdict.textContent = 'it runs';
+      status.textContent = 'Running through grun: the glibc binary starts on Bionic Android.';
     }
-
-    belt.forEach(function (p) { beltPoint(p, false); });   /* behind the planet */
-
-    ctx.fillStyle = '#f2f2f0';
-    disc.forEach(function (d) {
-      ctx.globalAlpha = d.o;
-      ctx.beginPath(); ctx.arc(d.x, d.y, d.s, 0, Math.PI * 2); ctx.fill();
-    });
-
-    belt.forEach(function (p) { beltPoint(p, true); });    /* in front */
-    ctx.globalAlpha = 1;
   }
-
-  var reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  var running = !reduced, raf = null, last = 0;
-
-  function frame(ts) {
-    if (!running) return;
-    var dt = Math.min((ts - last) / 1000, 0.05); last = ts;
-    belt.forEach(function (p) { p.angle -= p.speed * dt; });
-    draw(ts);
-    raf = requestAnimationFrame(frame);
-  }
-  function setRunning(on) {
-    running = on;
-    toggle.textContent = on ? 'pause orbit' : 'resume orbit';
-    toggle.setAttribute('aria-pressed', String(!on));
-    if (on) { last = performance.now(); raf = requestAnimationFrame(frame); }
-    else if (raf) cancelAnimationFrame(raf);
-  }
-  toggle.addEventListener('click', function () { setRunning(!running); });
-  draw(0);
-  if (running) { last = performance.now(); raf = requestAnimationFrame(frame); }
-  else { toggle.textContent = 'resume orbit'; toggle.setAttribute('aria-pressed', 'true'); }
+  direct.addEventListener('click', function () { set('direct'); });
+  grun.addEventListener('click', function () { set('grun'); });
 })();
 
 /* install tabs, with arrow-key support */
