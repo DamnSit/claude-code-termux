@@ -85,7 +85,7 @@ h2.title{font-size:clamp(29px,6vw,44px);letter-spacing:-.025em;line-height:1.05;
 .ticket .no{font-family:var(--mono);font-size:12px;color:var(--ink-soft)}
 .ticket .body{padding:18px}
 .cmdbar{display:flex;align-items:stretch;background:var(--ink);color:#f3ecd9;border-radius:10px;overflow:hidden}
-.cmdbar code{flex:1;min-width:0;font-family:var(--mono);font-size:13px;line-height:1.6;padding:15px 16px;overflow-x:auto;white-space:pre}
+.cmdbar code{flex:1;min-width:0;font-family:var(--mono);font-size:12.5px;line-height:1.6;padding:15px 16px;white-space:pre-wrap;overflow-wrap:anywhere}
 .cmdbar code .prompt{color:var(--amber);user-select:none}
 .copy-btn{flex-shrink:0;font-family:var(--mono);font-size:13px;font-weight:700;background:var(--amber);color:var(--amber-ink);border:none;padding:0 18px;min-height:44px}
 .copy-btn:hover{background:#f7ba4e}
@@ -140,7 +140,7 @@ footer a:hover{color:var(--ink);text-decoration:underline;text-underline-offset:
 @media (min-width:760px){
   :root{--pad:24px}
   .lede{font-size:17.5px}
-  .controls{grid-template-columns:auto auto auto;justify-content:start}
+  .controls{grid-template-columns:auto auto auto 1fr}
   #btn-reset{grid-column:auto;min-height:52px}
   .ticket{display:grid;grid-template-columns:180px minmax(0,1fr)}
   .ticket .stub{flex-direction:column;align-items:flex-start;justify-content:space-between;border-bottom:none;border-right:3px dashed var(--ink);padding:20px}
@@ -517,7 +517,7 @@ for (let i = 0; i < 9; i++) {
   bridge.add(p); planks.push(p);
 }
 [-1.45, 1.45].forEach(z => {
-  const rail = new THREE.Mesh(new THREE.BoxGeometry(8.6, 0.14, 0.14), MAT.ink);
+  const rail = new THREE.Mesh(new THREE.BoxGeometry(8.2, 0.14, 0.14), MAT.ink);
   rail.position.set(0, 0.95, z); rail.castShadow = true;
   rail.scale.x = 0.001; rail.name = 'rail';
   bridge.add(rail);
