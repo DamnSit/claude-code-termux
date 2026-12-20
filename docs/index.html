@@ -37,7 +37,7 @@ html { scroll-behavior: smooth; }
   html { scroll-behavior: auto; }
   *, *::before, *::after { transition: none !important; animation: none !important; }
 }
-body { background: var(--paper); color: var(--ink); font-family: var(--sans); font-size: 16.5px; line-height: 1.6; overflow-x: hidden; }
+body { hyphens: none; background: var(--paper); color: var(--ink); font-family: var(--sans); font-size: 16.5px; line-height: 1.6; overflow-x: hidden; }
 a, button { cursor: pointer; }
 a:focus-visible, button:focus-visible { outline: 3px solid var(--amber); outline-offset: 3px; }
 ::selection { background: var(--amber); color: var(--amber-ink); }
@@ -76,7 +76,7 @@ h1 .amber { color: #8a5405; }
 .bank .ground { position: absolute; left: 0; right: 0; bottom: 0; height: 100px; background: var(--sand-2); border-top: 3px solid var(--ink); }
 
 .river-label {
-  position: absolute; left: 50%; top: 30px; transform: translateX(-50%);
+  position: absolute; left: 50%; top: 24px; transform: translateX(-50%);
   font-family: var(--mono); font-size: 12.5px; color: #bfe0da; text-align: center; z-index: 1;
   width: 40%;
 }
@@ -103,7 +103,7 @@ h1 .amber { color: #8a5405; }
 /* the binary you drag */
 .binary {
   position: absolute; z-index: 5; bottom: 100px; left: 4%;
-  width: 168px; padding: 14px 16px;
+  width: 204px; padding: 14px 16px;
   background: var(--ink); color: var(--paper);
   border: 3px solid var(--ink); box-shadow: 6px 6px 0 rgba(18,33,31,.35);
   font-family: var(--mono); touch-action: none; cursor: grab;
@@ -123,12 +123,12 @@ h1 .amber { color: #8a5405; }
 .splash.go { animation: splash .7s ease-out; }
 @keyframes splash { 0% { transform: scale(.3); opacity: .95; } 100% { transform: scale(1.5); opacity: 0; } }
 
-.prompt-sign {
+.prompt-sign { display: none; /*
   position: absolute; right: 18px; top: 92px; z-index: 4; width: calc(27% - 36px); min-width: 150px;
   font-family: var(--mono); font-size: 13.5px; line-height: 1.6;
   background: var(--river-deep); color: #7fa8a0; padding: 12px 14px; border: 3px solid var(--ink);
   transition: color .4s;
-}
+} */
 .scene.landed .prompt-sign { color: #d8f3e8; }
 .prompt-sign .ok { color: var(--amber); font-weight: 700; opacity: 0; transition: opacity .4s; }
 .scene.landed .prompt-sign .ok { opacity: 1; }
@@ -146,7 +146,7 @@ h1 .amber { color: #8a5405; }
 .btn[disabled] { opacity: .45; cursor: not-allowed; }
 .log {
   grid-column: 1 / -1; font-family: var(--mono); font-size: 13.5px;
-  background: var(--ink); color: #d8f3e8; padding: 13px 16px; display: flex; align-items: center;
+  background: var(--ink); color: #d8f3e8; padding: 13px 16px; display: flex; align-items: center; text-align: left;
 }
 .log .err { color: #ff9d7a; font-weight: 700; }
 .log .ok { color: var(--amber); font-weight: 700; }
@@ -167,7 +167,7 @@ h2.title { font-size: clamp(30px, 4.6vw, 46px); letter-spacing: -.025em; line-he
 .ticket .stub .no { font-family: var(--mono); font-size: 12px; color: var(--ink-soft); }
 .ticket .body { padding: 22px; min-width: 0; }
 .cmdbar { display: flex; align-items: stretch; background: var(--ink); color: #f3ecd9; }
-.cmdbar code { flex: 1; min-width: 0; font-family: var(--mono); font-size: 13.5px; line-height: 1.6; padding: 16px 18px; overflow-x: auto; white-space: pre-wrap; word-break: break-all; }
+.cmdbar code { flex: 1; min-width: 0; font-family: var(--mono); font-size: 13.5px; line-height: 1.6; padding: 16px 18px; overflow-x: auto; white-space: pre; }
 .cmdbar code .prompt { color: var(--amber); user-select: none; }
 .copy-btn { flex-shrink: 0; font-family: var(--mono); font-size: 13px; font-weight: 700; background: var(--amber); color: var(--amber-ink); border: none; padding: 0 20px; min-height: 44px; }
 .copy-btn:hover { background: #f7ba4e; }
@@ -177,13 +177,13 @@ h2.title { font-size: clamp(30px, 4.6vw, 46px); letter-spacing: -.025em; line-he
 
 /* river signs: the three blockers */
 .signs { margin-top: 34px; display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 18px; align-items: stretch; }
-.sign-post { border: 3px solid var(--ink); background: var(--paper); padding: 22px; position: relative; }
+.sign-post { border: 3px solid var(--ink); background: var(--paper); padding: 22px; position: relative; display: flex; flex-direction: column; }
 
 .sign-post .depth { font-family: var(--mono); font-size: 12.5px; color: #8a5405; font-weight: 700; }
 .sign-post h3 { font-size: 18px; margin: 8px 0 6px; }
 .sign-post p { color: var(--ink-soft); font-size: 15px; }
 .sign-post p code { font-family: var(--mono); font-size: .92em; color: var(--ink); }
-.sign-post .fix { margin-top: 12px; padding-top: 12px; border-top: 2px dashed var(--line); font-size: 15px; }
+.sign-post .fix { margin-top: auto; padding-top: 12px; border-top: 2px dashed var(--line); font-size: 15px; }
 .sign-post .fix b { font-family: var(--mono); font-size: 13px; }
 
 /* compare, kept as a ferry timetable */
@@ -196,7 +196,7 @@ td { color: var(--ink-soft); }
 td.hl { color: var(--ink); font-weight: 700; background: rgba(240,168,50,.16); }
 tbody tr:last-child td { border-bottom: none; }
 
-.settings { margin-top: 44px; max-width: 760px; }
+.settings { margin-top: 40px; }
 .settings h3 { font-size: 24px; letter-spacing: -.02em; margin-bottom: 8px; }
 .settings p { color: var(--ink-soft); font-size: 15.5px; }
 .settings p code { font-family: var(--mono); font-size: .92em; color: var(--ink); }
@@ -211,7 +211,7 @@ tbody tr:last-child td { border-bottom: none; }
 .closing .links a:hover { text-decoration: underline; text-underline-offset: 4px; }
 
 footer { border-top: 3px solid var(--ink); padding: 28px 0 44px; }
-.footer-in { display: flex; justify-content: space-between; gap: 14px; flex-wrap: wrap; font-family: var(--mono); font-size: 13px; color: var(--ink-soft); }
+.footer-in { display: flex; justify-content: space-between; align-items: center; gap: 14px; flex-wrap: wrap; font-family: var(--mono); font-size: 13px; color: var(--ink-soft); }
 footer a { color: var(--ink-soft); text-decoration: none; padding: 8px 0; display: inline-block; }
 footer a:hover { color: var(--ink); text-decoration: underline; text-underline-offset: 4px; }
 .footer-links { display: flex; gap: 24px; flex-wrap: wrap; }
